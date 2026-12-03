@@ -107,9 +107,13 @@ public abstract class AbstractTaskInstanceFactory<BUILDER extends ITaskInstanceF
                 runtimeContext.getWorkflowInstanceId() == null ? 0 : runtimeContext.getWorkflowInstanceId());
         taskInstance.setWorkflowInstanceName(runtimeContext.getWorkflowInstanceName());
         taskInstance.setProjectCode(runtimeContext.getProjectCode());
-        taskInstance.setWorkerGroup(
-                WorkerGroupUtils.getWorkerGroupOrDefault(
-                        taskInstance.getWorkerGroup(), runtimeContext.getWorkerGroup()));
+        // Fall back to the runtime context's value, then to the global default. The value must
+        // never be null: the dispatcher uses it as a ConcurrentHashMap key.
+        final String workerGroup = runtimeContext.getWorkerGroup() == null
+                ? WorkerGroupUtils.getWorkerGroupOrDefault(taskInstance.getWorkerGroup())
+                : WorkerGroupUtils.getWorkerGroupOrDefault(
+                        taskInstance.getWorkerGroup(), runtimeContext.getWorkerGroup());
+        taskInstance.setWorkerGroup(workerGroup);
         taskInstance.setEnvironmentCode(
                 EnvironmentUtils.getEnvironmentCodeOrDefault(
                         taskInstance.getEnvironmentCode(), runtimeContext.getEnvironmentCode()));

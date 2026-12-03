@@ -21,6 +21,8 @@ import org.apache.dolphinscheduler.extract.master.ITaskExecutorEventListener;
 import org.apache.dolphinscheduler.plugin.task.api.utils.LogUtils;
 import org.apache.dolphinscheduler.server.master.engine.IWorkflowRepository;
 import org.apache.dolphinscheduler.server.master.engine.task.execution.ITaskExecution;
+import org.apache.dolphinscheduler.server.master.engine.task.execution.TaskOnlyExecution;
+import org.apache.dolphinscheduler.server.master.engine.task.execution.TaskOnlyExecutionRegistry;
 import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.TaskDispatchedLifecycleEvent;
 import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.TaskFailedLifecycleEvent;
 import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.TaskKilledLifecycleEvent;
@@ -51,6 +53,9 @@ public class TaskExecutorEventListenerImpl implements ITaskExecutorEventListener
 
     @Autowired
     private IWorkflowRepository workflowRepository;
+
+    @Autowired
+    private TaskOnlyExecutionRegistry taskOnlyExecutionRegistry;
 
     @Override
     public void onTaskExecutorDispatched(final TaskExecutorDispatchedLifecycleEvent taskExecutorDispatchedLifecycleEvent) {
@@ -173,6 +178,12 @@ public class TaskExecutorEventListenerImpl implements ITaskExecutorEventListener
     private ITaskExecution getTaskExecution(final IReportableTaskExecutorLifecycleEvent reportableTaskExecutorLifecycleEvent) {
         final int workflowInstanceId = reportableTaskExecutorLifecycleEvent.getWorkflowInstanceId();
         final int taskInstanceId = reportableTaskExecutorLifecycleEvent.getTaskInstanceId();
+
+        // A standalone task has no workflow instance; look it up in the dedicated registry first.
+        final TaskOnlyExecution taskOnlyExecution = taskOnlyExecutionRegistry.get(taskInstanceId);
+        if (taskOnlyExecution != null) {
+            return taskOnlyExecution;
+        }
 
         final IWorkflowExecution workflowExecution = workflowRepository.get(workflowInstanceId);
         if (workflowExecution == null) {

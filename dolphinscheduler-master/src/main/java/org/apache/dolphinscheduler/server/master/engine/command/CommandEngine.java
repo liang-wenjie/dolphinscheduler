@@ -26,6 +26,7 @@ import org.apache.dolphinscheduler.common.thread.BaseDaemonThread;
 import org.apache.dolphinscheduler.common.thread.ThreadUtils;
 import org.apache.dolphinscheduler.common.utils.JSONUtils;
 import org.apache.dolphinscheduler.dao.entity.Command;
+import org.apache.dolphinscheduler.dao.repository.CommandDao;
 import org.apache.dolphinscheduler.dao.entity.WorkflowInstance;
 import org.apache.dolphinscheduler.dao.repository.WorkflowInstanceDao;
 import org.apache.dolphinscheduler.meter.metrics.MetricsProvider;
@@ -86,6 +87,9 @@ public class CommandEngine extends BaseDaemonThread implements AutoCloseable {
 
     @Autowired
     private WorkflowInstanceDao workflowInstanceDao;
+
+    @Autowired
+    private CommandDao commandDao;
 
     @Autowired
     private WorkflowExecutionFactory workflowExecutionFactory;
@@ -200,6 +204,14 @@ public class CommandEngine extends BaseDaemonThread implements AutoCloseable {
      * the task lifecycle events.
      */
     private void bootstrapTaskOnlyExecution(Command command) {
+        // The workflow path deletes its command inside WorkflowExecutionFactory. Standalone
+        // executions bypass that factory, so remove the command here to avoid the same command
+        // being fetched and executed again on the next polling cycle.
+        final boolean deleted = transactionTemplate.execute(status -> commandDao.deleteById(command.getId()));
+        if (!Boolean.TRUE.equals(deleted)) {
+            throw new CommandDuplicateHandleException(command);
+        }
+
         final TaskOnlyExecution taskExecution = taskOnlyExecutionFactory.create(command);
         taskExecution.initializeFirstRunTaskInstance();
 

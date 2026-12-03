@@ -17,6 +17,8 @@
 
 package org.apache.dolphinscheduler;
 
+import org.apache.dolphinscheduler.plugin.task.api.TaskPluginManager;
+
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.boot.SpringApplication;
@@ -28,6 +30,9 @@ public class StandaloneServer {
 
     public static void main(String[] args) throws Exception {
         try {
+            // The standalone server embeds api/master/worker but does not go through their
+            // main() methods, so task plugins must be registered explicitly here.
+            TaskPluginManager.loadTaskPlugin();
             SpringApplication.run(StandaloneServer.class, args);
         } catch (Exception ex) {
             log.error("StandaloneServer start failed", ex);

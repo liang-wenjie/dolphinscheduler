@@ -62,6 +62,21 @@
   - `ScheduleDao.queryByTaskDefinitionCode` + `ScheduleDaoImpl` 实现
 - **验证**：UI `vite build` 成功；`vue-tsc --noEmit` 0 错误；后端 6 模块全量编译成功；Spotless 通过
 
+### 第三轮：端到端测试发现并修复的运行时 bug
+
+1. **workerGroup 为 null 导致派发 NPE**：`AbstractTaskInstanceFactory.injectMetadataFromRuntimeContext` 在 runtimeContext 无 workerGroup 时会把 taskInstance.workerGroup 设为 null，`WorkerGroupDispatcherCoordinator` 用其作 ConcurrentHashMap key 触发 NPE。改为总是回退到全局默认 worker group。
+2. **command 无限重复消费**：独立任务路径绕过了 `WorkflowExecutionFactory`（那里会删除 command），导致同一 RUN_TASK_ONLY command 被反复消费、反复创建任务实例。改为在 `bootstrapTaskOnlyExecution` 中通过事务显式删除 command。
+3. **Worker 回调找不到执行体**：`TaskExecutorEventListenerImpl.getTaskExecution` 只按 workflowInstanceId 查 `workflowRepository`，独立任务 workflowInstanceId=0 查不到。改为先按 taskInstanceId 查 `TaskOnlyExecutionRegistry`。
+4. **standalone 模式未注册任务插件**：`StandaloneServer.main` 未调用 `TaskPluginManager.loadTaskPlugin()`（api/master/worker 的 main 才有），导致 standalone 下所有任务插件（含 SHELL）都不可用。已在 StandaloneServer 中补上调用，**顺带修复了 standalone 模式的历史缺陷**。
+
+端到端验证（standalone + shell 插件）结果：
+- 独立任务创建成功（无工作流绑定，workflowInstanceId=0）
+- `POST /projects/{pc}/executors/task-definition/{code}/run` 返回成功
+- Master 消费 command 恰好 1 次（无限循环已修复）
+- 任务派发到 Worker 执行（host 正确设置）
+- Worker 回调后任务状态流转为终态 FAILURE（本机 `sudo -u` 不兼容导致 shell 执行失败，属 Windows 环境限制）
+- `POST /projects/{pc}/schedules/task-definition/{taskCode}` 创建独立任务 cron 调度成功（scheduleTargetType=TASK）
+
 ### 已知限制 / 后续工作
 
 - 独立任务目前只支持当前版本（未实现 `TaskDefinitionLog` 历史版本执行）

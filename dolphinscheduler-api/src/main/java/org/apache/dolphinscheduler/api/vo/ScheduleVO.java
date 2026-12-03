@@ -40,6 +40,26 @@ public class ScheduleVO {
 
     private String workflowDefinitionName;
 
+    /**
+     * Whether this schedule triggers a workflow or a standalone task.
+     */
+    private org.apache.dolphinscheduler.dao.entity.ScheduleTargetType scheduleTargetType;
+
+    /**
+     * Task definition code, only set for task schedules.
+     */
+    private Long taskDefinitionCode;
+
+    /**
+     * Task definition version, only set for task schedules.
+     */
+    private Integer taskDefinitionVersion;
+
+    /**
+     * Task definition name, filled in when querying task schedules for display.
+     */
+    private String taskDefinitionName;
+
     private String projectName;
 
     private String definitionDescription;
@@ -104,6 +124,9 @@ public class ScheduleVO {
         this.setWorkflowInstancePriority(schedule.getWorkflowInstancePriority());
         this.setWorkflowDefinitionName(schedule.getWorkflowDefinitionName());
         this.setWorkflowDefinitionCode(schedule.getWorkflowDefinitionCode());
+        this.setScheduleTargetType(schedule.getScheduleTargetType());
+        this.setTaskDefinitionCode(schedule.getTaskDefinitionCode());
+        this.setTaskDefinitionVersion(schedule.getTaskDefinitionVersion());
         this.setFailureStrategy(schedule.getFailureStrategy());
         this.setEnvironmentCode(schedule.getEnvironmentCode());
         this.setStartTime(DateUtils.dateToString(schedule.getStartTime(), ZoneId.systemDefault().getId()));

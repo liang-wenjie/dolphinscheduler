@@ -77,9 +77,15 @@
 - Worker 回调后任务状态流转为终态 FAILURE（本机 `sudo -u` 不兼容导致 shell 执行失败，属 Windows 环境限制）
 - `POST /projects/{pc}/schedules/task-definition/{taskCode}` 创建独立任务 cron 调度成功（scheduleTargetType=TASK）
 
+### 第四轮：任务定时栏
+
+- **后端**：`ScheduleVO` 增加 `scheduleTargetType`/`taskDefinitionCode`/`taskDefinitionVersion`/`taskDefinitionName`；新增 `GET /projects/{projectCode}/schedules/task-definition` 查询独立任务调度列表
+- **前端**：`service/modules/schedules` 增加 `queryTaskSchedules`；新增 `views/projects/task/definition/task-timing.tsx`，在任务定义页增加「任务定时」Tab，展示任务调度的 crontab/起止时间/状态/worker 组/租户，支持上线、下线、删除
+- 验证：`vue-tsc --noEmit` 0 错误；`vite build` 成功；后端模块编译通过
+
 ### 已知限制 / 后续工作
 
 - 独立任务目前只支持当前版本（未实现 `TaskDefinitionLog` 历史版本执行）
-- 尚无独立任务的调度列表页（调度创建后可工作，但需在 API/DB 查看）；全局定时页筛选仍未加任务维度
+- 全局定时页筛选仍未加任务维度（独立任务调度请在「任务定义 → 任务定时」Tab 查看）
 - 独立任务注册表的清理依赖终态事件；异常中断路径需进一步压测
 - 未做端到端实跑验证（需要带插件 classpath 的 standalone 环境）

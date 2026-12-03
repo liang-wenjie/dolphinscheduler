@@ -139,6 +139,15 @@ public interface SchedulerService {
     List<ScheduleVO> queryScheduleList(User loginUser, long projectCode);
 
     /**
+     * Query only the schedules that trigger standalone tasks in a project.
+     *
+     * @param loginUser   login user
+     * @param projectCode project code
+     * @return task schedules
+     */
+    List<ScheduleVO> queryTaskSchedules(User loginUser, long projectCode);
+
+    /**
      * delete schedule by id
      *
      * @param loginUser login user

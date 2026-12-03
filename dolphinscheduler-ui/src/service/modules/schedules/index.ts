@@ -64,6 +64,16 @@ export function createTaskSchedule(
   })
 }
 
+/**
+ * Query only the schedules bound to standalone task definitions.
+ */
+export function queryTaskSchedules(projectCode: number): any {
+  return axios.request<unknown, any[]>({
+    url: `/projects/${projectCode}/schedules/task-definition`,
+    method: 'get'
+  })
+}
+
 export function queryScheduleList(projectCode: ProjectCodeReq): any {
   return axios({
     url: `/projects/${projectCode}/schedules/list`,

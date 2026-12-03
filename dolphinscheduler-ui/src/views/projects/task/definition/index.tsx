@@ -20,6 +20,7 @@ import { useI18n } from 'vue-i18n'
 import { NTabPane, NTabs } from 'naive-ui'
 import BatchTaskDefinition from './batch-task'
 import StreamTaskDefinition from './stream-task'
+import TaskTimingList from './task-timing'
 
 const TaskDefinition = defineComponent({
   name: 'task-definition',
@@ -32,6 +33,9 @@ const TaskDefinition = defineComponent({
         </NTabPane>
         <NTabPane name='Stream' tab={t('project.task.stream_task')}>
           <StreamTaskDefinition />
+        </NTabPane>
+        <NTabPane name='Timing' tab={t('project.workflow.workflow_timing')}>
+          <TaskTimingList />
         </NTabPane>
       </NTabs>
     )

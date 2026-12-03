@@ -268,6 +268,17 @@ public class SchedulerController extends BaseController {
     }
 
     /**
+     * Query only the schedules that trigger standalone tasks.
+     */
+    @Operation(summary = "queryTaskSchedules", description = "QUERY_SCHEDULE_LIST_NOTES")
+    @GetMapping("/task-definition")
+    @ApiException(QUERY_SCHEDULE_LIST_ERROR)
+    public Result<List<ScheduleVO>> queryTaskSchedules(@Parameter(hidden = true) @RequestAttribute(value = SESSION_USER) User loginUser,
+                                                       @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true) @PathVariable long projectCode) {
+        return Result.success(schedulerService.queryTaskSchedules(loginUser, projectCode));
+    }
+
+    /**
      * delete schedule by id
      *
      * @param loginUser login user

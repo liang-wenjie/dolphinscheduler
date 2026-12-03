@@ -39,6 +39,8 @@ import { useTask } from './use-task'
 import { TASK_TYPES_MAP } from '@/store/project/task-type'
 import Card from '@/components/card'
 import VersionModal from './components/version-modal'
+import RunStandaloneModal from './components/run-standalone-modal'
+import TaskTimingModal from './components/task-timing-modal'
 import TaskModal from '@/views/projects/task/components/node/detail-modal'
 import type { INodeData } from './types'
 import DependenciesModal from '@/views/projects/components/dependencies/dependencies-modal'
@@ -86,7 +88,15 @@ const BatchTaskDefinition = defineComponent({
 
     const onRefresh = () => {
       variables.showVersionModalRef = false
+      variables.showRunModalRef = false
+      variables.showTimingModalRef = false
       requestData()
+    }
+    const onRunCancel = () => {
+      variables.showRunModalRef = false
+    }
+    const onTimingCancel = () => {
+      variables.showTimingModalRef = false
     }
     const onCreate = () => {
       onToggleShow(true)
@@ -126,6 +136,8 @@ const BatchTaskDefinition = defineComponent({
       onCreate,
       onTaskSubmit,
       onTaskCancel,
+      onRunCancel,
+      onTimingCancel,
       projectCode,
       trim
     }
@@ -203,6 +215,18 @@ const BatchTaskDefinition = defineComponent({
           row={this.row}
           onConfirm={() => (this.showVersionModalRef = false)}
           onRefresh={onRefresh}
+        />
+        <RunStandaloneModal
+          show={this.showRunModalRef}
+          row={this.row}
+          onConfirm={onRefresh}
+          onCancel={this.onRunCancel}
+        />
+        <TaskTimingModal
+          show={this.showTimingModalRef}
+          row={this.row}
+          onConfirm={onRefresh}
+          onCancel={this.onTimingCancel}
         />
         <TaskModal
           show={this.taskShow}

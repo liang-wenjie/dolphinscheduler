@@ -56,6 +56,23 @@ interface CreateScheduleReq extends ScheduleReq, WorkflowDefinitionCodeReq {
   warningGroupId?: number
   warningType?: 'NONE' | 'SUCCESS' | 'FAILURE' | 'ALL'
   workerGroup?: string
+  tenantCode?: string
+  taskDefinitionVersion?: number
+  scheduleTargetType?: 0 | 1
+}
+
+/**
+ * Request to create a cron schedule for a standalone task definition.
+ */
+interface CreateTaskScheduleReq extends ScheduleReq {
+  taskDefinitionVersion?: number
+  environmentCode?: number
+  failureStrategy?: 'END' | 'CONTINUE'
+  workflowInstancePriority?: 'HIGHEST' | 'HIGH' | 'MEDIUM' | 'LOW' | 'LOWEST'
+  warningGroupId?: number
+  warningType?: 'NONE' | 'SUCCESS' | 'FAILURE' | 'ALL'
+  workerGroup?: string
+  tenantCode?: string
 }
 
 interface DeleteScheduleReq extends IdReq {
@@ -84,5 +101,6 @@ export {
   WorkerGroupIdReq,
   ScheduleListReq,
   CreateScheduleReq,
+  CreateTaskScheduleReq,
   DeleteScheduleReq
 }

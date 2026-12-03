@@ -133,6 +133,32 @@ public class SchedulerController extends BaseController {
     }
 
     /**
+     * Create a cron schedule for a standalone task definition (no workflow involved).
+     */
+    @Operation(summary = "createTaskSchedule", description = "CREATE_SCHEDULE_NOTES")
+    @PostMapping(value = "/task-definition/{taskCode}")
+    @ResponseStatus(HttpStatus.CREATED)
+    @ApiException(CREATE_SCHEDULE_ERROR)
+    @OperatorLog(auditType = AuditType.SCHEDULE_CREATE)
+    public Result<Schedule> createTaskSchedule(@Parameter(hidden = true) @RequestAttribute(value = SESSION_USER) User loginUser,
+                                               @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true) @PathVariable long projectCode,
+                                               @Parameter(name = "taskCode", description = "TASK_CODE", required = true) @PathVariable long taskCode,
+                                               @RequestParam(value = "taskDefinitionVersion", required = false, defaultValue = "0") int taskDefinitionVersion,
+                                               @RequestParam(value = "schedule") String schedule,
+                                               @RequestParam(value = "warningType", required = false, defaultValue = DEFAULT_WARNING_TYPE) WarningType warningType,
+                                               @RequestParam(value = "warningGroupId", required = false, defaultValue = DEFAULT_NOTIFY_GROUP_ID) int warningGroupId,
+                                               @RequestParam(value = "failureStrategy", required = false, defaultValue = DEFAULT_FAILURE_POLICY) FailureStrategy failureStrategy,
+                                               @RequestParam(value = "workerGroup", required = false, defaultValue = "default") String workerGroup,
+                                               @RequestParam(value = "tenantCode", required = false, defaultValue = "default") String tenantCode,
+                                               @RequestParam(value = "environmentCode", required = false, defaultValue = "-1") Long environmentCode,
+                                               @RequestParam(value = "workflowInstancePriority", required = false, defaultValue = DEFAULT_WORKFLOW_INSTANCE_PRIORITY) Priority workflowInstancePriority) {
+        final Schedule createdSchedule = schedulerService.insertTaskSchedule(
+                loginUser, projectCode, taskCode, taskDefinitionVersion, schedule, warningType, warningGroupId,
+                failureStrategy, workflowInstancePriority, workerGroup, tenantCode, environmentCode);
+        return Result.success(createdSchedule);
+    }
+
+    /**
      * updateWorkflowInstance schedule
      *
      * @param loginUser login user

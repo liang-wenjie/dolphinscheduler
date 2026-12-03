@@ -26,7 +26,8 @@ import {
   ReleaseStateReq,
   VersionReq,
   ISingleSaveReq,
-  TaskDefinitionReq
+  TaskDefinitionReq,
+  TaskRunReq
 } from './types'
 
 export function queryTaskDefinitionListPaging(
@@ -37,6 +38,21 @@ export function queryTaskDefinitionListPaging(
     url: `/projects/${projectCode.projectCode}/task-definition`,
     method: 'get',
     params
+  })
+}
+
+/**
+ * Run a task definition standalone, without any workflow instance.
+ */
+export function runTaskDefinition(
+  projectCode: number,
+  code: number,
+  data: TaskRunReq
+): any {
+  return axios({
+    url: `/projects/${projectCode}/task-definition/${code}/run`,
+    method: 'post',
+    params: data
   })
 }
 

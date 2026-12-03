@@ -27,6 +27,11 @@ public interface ScheduleDao extends IDao<Schedule> {
 
     Schedule queryByWorkflowDefinitionCode(long workflowDefinitionCode);
 
+    /**
+     * Query the schedule bound to a standalone task definition, if any.
+     */
+    Schedule queryByTaskDefinitionCode(long taskDefinitionCode);
+
     List<Schedule> querySchedulerListByProjectName(String projectName);
 
     IPage<Schedule> queryByProjectAndWorkflowDefinitionCodePaging(IPage<Schedule> page,

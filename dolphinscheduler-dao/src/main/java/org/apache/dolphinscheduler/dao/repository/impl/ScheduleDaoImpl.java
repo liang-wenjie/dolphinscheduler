@@ -44,6 +44,12 @@ public class ScheduleDaoImpl extends BaseDao<Schedule, ScheduleMapper> implement
     }
 
     @Override
+    public Schedule queryByTaskDefinitionCode(long taskDefinitionCode) {
+        return mybatisMapper.selectOne(new QueryWrapper<Schedule>()
+                .eq("task_definition_code", taskDefinitionCode));
+    }
+
+    @Override
     public List<Schedule> querySchedulerListByProjectName(String projectName) {
         return mybatisMapper.querySchedulerListByProjectName(projectName);
     }

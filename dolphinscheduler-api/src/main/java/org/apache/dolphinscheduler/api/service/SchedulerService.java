@@ -57,6 +57,36 @@ public interface SchedulerService {
                             Long environmentCode);
 
     /**
+     * Create a cron schedule for a standalone task definition (no workflow involved).
+     *
+     * @param loginUser             login user
+     * @param projectCode           project code
+     * @param taskDefinitionCode    task definition code to schedule
+     * @param taskDefinitionVersion task definition version to run
+     * @param schedule              schedule JSON expression
+     * @param warningType           warning type
+     * @param warningGroupId        warning group id
+     * @param failureStrategy       failure strategy
+     * @param workflowInstancePriority execution priority
+     * @param workerGroup           worker group
+     * @param tenantCode            tenant code
+     * @param environmentCode       environment code
+     * @return the created schedule
+     */
+    Schedule insertTaskSchedule(User loginUser,
+                                long projectCode,
+                                long taskDefinitionCode,
+                                int taskDefinitionVersion,
+                                String schedule,
+                                WarningType warningType,
+                                int warningGroupId,
+                                FailureStrategy failureStrategy,
+                                Priority workflowInstancePriority,
+                                String workerGroup,
+                                String tenantCode,
+                                Long environmentCode);
+
+    /**
      * updateWorkflowInstance schedule
      *
      * @param loginUser login user

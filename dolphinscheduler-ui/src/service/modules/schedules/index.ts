@@ -23,6 +23,7 @@ import {
   ScheduleReq,
   WorkerGroupIdReq,
   CreateScheduleReq,
+  CreateTaskScheduleReq,
   WorkflowDefinitionCodeReq
 } from './types'
 
@@ -45,6 +46,21 @@ export function createSchedule(
     url: `/projects/${projectCode}/schedules`,
     method: 'post',
     data
+  })
+}
+
+/**
+ * Create a cron schedule for a standalone task definition.
+ */
+export function createTaskSchedule(
+  projectCode: number,
+  taskCode: number,
+  data: CreateTaskScheduleReq
+): any {
+  return axios({
+    url: `/projects/${projectCode}/schedules/task-definition/${taskCode}`,
+    method: 'post',
+    params: data
   })
 }
 

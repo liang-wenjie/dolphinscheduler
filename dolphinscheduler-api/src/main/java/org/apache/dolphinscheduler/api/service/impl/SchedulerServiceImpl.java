@@ -41,10 +41,13 @@ import org.apache.dolphinscheduler.common.utils.IntervalSchedule;
 import org.apache.dolphinscheduler.common.utils.JSONUtils;
 import org.apache.dolphinscheduler.dao.entity.Project;
 import org.apache.dolphinscheduler.dao.entity.Schedule;
+import org.apache.dolphinscheduler.dao.entity.ScheduleTargetType;
+import org.apache.dolphinscheduler.dao.entity.TaskDefinition;
 import org.apache.dolphinscheduler.dao.entity.User;
 import org.apache.dolphinscheduler.dao.entity.WorkflowDefinition;
 import org.apache.dolphinscheduler.dao.repository.ProjectDao;
 import org.apache.dolphinscheduler.dao.repository.ScheduleDao;
+import org.apache.dolphinscheduler.dao.repository.TaskDefinitionDao;
 import org.apache.dolphinscheduler.dao.repository.WorkflowDefinitionDao;
 import org.apache.dolphinscheduler.scheduler.api.SchedulerApi;
 import org.apache.dolphinscheduler.service.cron.CronUtils;
@@ -92,6 +95,9 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
 
     @Autowired
     private WorkflowDefinitionDao workflowDefinitionDao;
+
+    @Autowired
+    private TaskDefinitionDao taskDefinitionDao;
 
     @Autowired
     private SchedulerApi schedulerApi;
@@ -202,6 +208,84 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
 
         log.info("Schedule create complete, projectCode:{}, workflowDefinitionCode:{}, scheduleId:{}.",
                 projectCode, workflowDefinitionCode, scheduleObj.getId());
+        return scheduleDao.queryById(scheduleObj.getId());
+    }
+
+    @Override
+    @Transactional
+    public Schedule insertTaskSchedule(User loginUser,
+                                       long projectCode,
+                                       long taskDefinitionCode,
+                                       int taskDefinitionVersion,
+                                       String schedule,
+                                       WarningType warningType,
+                                       int warningGroupId,
+                                       FailureStrategy failureStrategy,
+                                       Priority workflowInstancePriority,
+                                       String workerGroup,
+                                       String tenantCode,
+                                       Long environmentCode) {
+        final Project project = projectDao.queryByCode(projectCode);
+        projectService.checkHasProjectWritePermissionThrowException(loginUser, project);
+
+        final TaskDefinition taskDefinition = taskDefinitionDao.queryByCode(taskDefinitionCode);
+        if (taskDefinition == null || taskDefinition.getProjectCode() != projectCode) {
+            throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, String.valueOf(taskDefinitionCode));
+        }
+
+        final Schedule scheduleExists = scheduleDao.queryByTaskDefinitionCode(taskDefinitionCode);
+        if (scheduleExists != null) {
+            throw new ServiceException(Status.SCHEDULE_ALREADY_EXISTS, taskDefinitionCode, scheduleExists.getId());
+        }
+
+        tenantExistValidator.validate(tenantCode);
+
+        final Schedule scheduleObj = new Schedule();
+        final Date now = new Date();
+        scheduleObj.setTenantCode(tenantCode);
+        scheduleObj.setProjectName(project.getName());
+        // A task-only schedule has no workflow; workflow code stays 0 (NOT NULL column).
+        scheduleObj.setWorkflowDefinitionCode(0L);
+        scheduleObj.setTaskDefinitionCode(taskDefinitionCode);
+        scheduleObj.setTaskDefinitionVersion(taskDefinitionVersion > 0
+                ? taskDefinitionVersion
+                : taskDefinition.getVersion());
+        scheduleObj.setScheduleTargetType(ScheduleTargetType.TASK);
+
+        final ScheduleParam scheduleParam = JSONUtils.parseObject(schedule, ScheduleParam.class);
+        if (DateUtils.differSec(scheduleParam.getStartTime(), scheduleParam.getEndTime()) == 0) {
+            throw new ServiceException(Status.SCHEDULE_START_TIME_END_TIME_SAME);
+        }
+        if (scheduleParam.getStartTime().getTime() > scheduleParam.getEndTime().getTime()) {
+            throw new ServiceException(Status.START_TIME_BIGGER_THAN_END_TIME_ERROR);
+        }
+        scheduleObj.setStartTime(scheduleParam.getStartTime());
+        scheduleObj.setEndTime(scheduleParam.getEndTime());
+        if (!isValidScheduleExpression(scheduleParam)) {
+            throw new ServiceException(Status.REQUEST_PARAMS_NOT_VALID_ERROR, scheduleParam.getCrontab());
+        }
+        scheduleObj.setCrontab(scheduleParam.getCrontab());
+        validateMissedFirePolicy(scheduleParam);
+        validateTriggerType(scheduleParam);
+        scheduleObj.setMissedFirePolicy(scheduleParam.getMissedFirePolicy());
+        scheduleObj.setTriggerType(
+                scheduleParam.getTriggerType() == null ? ScheduleTriggerType.CRON : scheduleParam.getTriggerType());
+        scheduleObj.setTimezoneId(scheduleParam.getTimezoneId());
+        scheduleObj.setWarningType(warningType);
+        scheduleObj.setWarningGroupId(warningGroupId);
+        scheduleObj.setFailureStrategy(failureStrategy);
+        scheduleObj.setCreateTime(now);
+        scheduleObj.setUpdateTime(now);
+        scheduleObj.setUserId(loginUser.getId());
+        scheduleObj.setUserName(loginUser.getUserName());
+        scheduleObj.setReleaseState(ReleaseState.OFFLINE);
+        scheduleObj.setWorkflowInstancePriority(workflowInstancePriority);
+        scheduleObj.setWorkerGroup(workerGroup);
+        scheduleObj.setEnvironmentCode(environmentCode);
+        scheduleDao.insert(scheduleObj);
+
+        log.info("Task schedule create complete, projectCode:{}, taskDefinitionCode:{}, scheduleId:{}.",
+                projectCode, taskDefinitionCode, scheduleObj.getId());
         return scheduleDao.queryById(scheduleObj.getId());
     }
 

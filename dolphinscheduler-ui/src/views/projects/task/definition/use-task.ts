@@ -19,6 +19,7 @@ import { reactive } from 'vue'
 import {
   updateTask,
   genTaskCodeList,
+  save,
   saveSingle,
   queryTaskDefinitionByCode,
   updateWithUpstream
@@ -74,9 +75,12 @@ export function useTask(projectCode: number) {
           ))
       } else {
         const taskCode = await getTaskCode()
-        await saveSingle(
-          projectCode,
-          formatParams({ ...data, code: taskCode }, true)
+        // A standalone task definition is created without any workflow. The
+        // legacy saveSingle endpoint is kept for workflow-bound callers.
+        const params = formatData({ ...data, code: taskCode })
+        await save(
+          { taskDefinitionJson: JSON.stringify(params.taskDefinitionJsonObj) },
+          { projectCode }
         )
       }
 

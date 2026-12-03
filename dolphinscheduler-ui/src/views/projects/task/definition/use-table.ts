@@ -31,7 +31,9 @@ import { useI18n } from 'vue-i18n'
 import {
   DeleteOutlined,
   EditOutlined,
-  ExclamationCircleOutlined
+  ExclamationCircleOutlined,
+  PlayCircleOutlined,
+  ClockCircleOutlined
 } from '@vicons/antd'
 import {
   queryTaskDefinitionListPaging,
@@ -97,12 +99,17 @@ export function useTable(onEdit: Function) {
         ...COLUMN_WIDTH_CONFIG['name'],
         resizable: true,
         minWidth: 200,
-        maxWidth: 600
+        maxWidth: 600,
+        render: (row: any) =>
+          row.processDefinitionCode ? row.processDefinitionName : '-'
       },
       {
         title: t('project.task.workflow_state'),
         key: 'processReleaseState',
         render: (row: any) => {
+          if (!row.processDefinitionCode) {
+            return '-'
+          }
           if (row.processReleaseState === 'OFFLINE') {
             return h(NTag, { type: 'error', size: 'small' }, () =>
               t('project.task.offline')
@@ -149,10 +156,60 @@ export function useTable(onEdit: Function) {
       {
         title: t('project.task.operation'),
         key: 'operation',
-        ...COLUMN_WIDTH_CONFIG['operation'](3),
+        ...COLUMN_WIDTH_CONFIG['operation'](5),
         render(row: any) {
           return h(NSpace, null, {
             default: () => [
+              h(
+                NTooltip,
+                {},
+                {
+                  trigger: () =>
+                    h(
+                      NButton,
+                      {
+                        circle: true,
+                        type: 'success',
+                        size: 'small',
+                        disabled: ['CONDITIONS', 'SWITCH'].includes(row.taskType),
+                        onClick: () => {
+                          variables.row = row
+                          variables.showRunModalRef = true
+                        }
+                      },
+                      {
+                        icon: () =>
+                          h(NIcon, null, { default: () => h(PlayCircleOutlined) })
+                      }
+                    ),
+                  default: () => t('project.task.run_standalone')
+                }
+              ),
+              h(
+                NTooltip,
+                {},
+                {
+                  trigger: () =>
+                    h(
+                      NButton,
+                      {
+                        circle: true,
+                        type: 'warning',
+                        size: 'small',
+                        disabled: ['CONDITIONS', 'SWITCH'].includes(row.taskType),
+                        onClick: () => {
+                          variables.row = row
+                          variables.showTimingModalRef = true
+                        }
+                      },
+                      {
+                        icon: () =>
+                          h(NIcon, null, { default: () => h(ClockCircleOutlined) })
+                      }
+                    ),
+                  default: () => t('project.workflow.timing')
+                }
+              ),
               h(
                 NTooltip,
                 {},
@@ -264,6 +321,8 @@ export function useTable(onEdit: Function) {
     totalPage: ref(1),
     taskType: ref(null),
     showVersionModalRef: ref(false),
+    showRunModalRef: ref(false),
+    showTimingModalRef: ref(false),
     dependentTasksShowRef: ref(false),
     dependentTaskLinksRef: ref([]),
     row: {},

@@ -140,6 +140,18 @@ interface TaskDefinitionReq {
   dryRun?: number
 }
 
+/**
+ * Request to run a standalone task definition.
+ */
+interface TaskRunReq {
+  version?: number
+  workerGroup?: string
+  tenantCode?: string
+  environmentCode?: number
+  startParams?: string
+  dryRun?: number
+}
+
 export {
   PageReq,
   ListReq,
@@ -155,5 +167,6 @@ export {
   TaskDefinitionVersionItem,
   TaskDefinitionVersionRes,
   ISingleSaveReq,
-  TaskDefinitionReq
+  TaskDefinitionReq,
+  TaskRunReq
 }

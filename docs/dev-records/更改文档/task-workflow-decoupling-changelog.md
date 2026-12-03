@@ -46,9 +46,25 @@
 - **向后兼容红线**：工作流驱动路径全部通过 `WorkflowTaskRuntimeContext` 保持行为等价；`isStandalone()` 分支均为新增逻辑
 - **API 异步语义**：`runTaskDefinition` 返回 command id，任务实例由 master 异步创建
 
+### 第二轮：前端 + 调度 API 补全
+
+- **前端**（任务定义页彻底去工作流化）
+  - `service/modules/task-definition`：新增 `runTaskDefinition` API 与 `TaskRunReq` 类型
+  - `service/modules/schedules`：新增 `createTaskSchedule` API 与 `CreateTaskScheduleReq` 类型
+  - `use-task.ts`：创建任务改走 `save`（不带 `processDefinitionCode`），不再依赖工作流
+  - `use-table.ts`：工作流列对独立任务显示 `-`；操作列新增「运行测试」「定时」按钮
+  - 新增 `components/run-standalone-modal.tsx`（独立运行弹窗）与 `components/task-timing-modal.tsx`（cron 定时弹窗，复用 `Crontab` 组件）
+  - `batch-task.tsx` 接入两个新弹窗
+  - `locales/{zh_CN,en_US}/project.ts` 新增 `run_standalone` 等文案
+- **后端调度 API 补全**
+  - `SchedulerService.insertTaskSchedule` / `SchedulerServiceImpl`：为独立任务创建调度
+  - `SchedulerController`：新增 `POST /projects/{projectCode}/schedules/task-definition/{taskCode}`
+  - `ScheduleDao.queryByTaskDefinitionCode` + `ScheduleDaoImpl` 实现
+- **验证**：UI `vite build` 成功；`vue-tsc --noEmit` 0 错误；后端 6 模块全量编译成功；Spotless 通过
+
 ### 已知限制 / 后续工作
 
 - 独立任务目前只支持当前版本（未实现 `TaskDefinitionLog` 历史版本执行）
-- 前端尚未改造（任务定义页仍显示工作流列、启动弹窗仍查工作流全局参数）
+- 尚无独立任务的调度列表页（调度创建后可工作，但需在 API/DB 查看）；全局定时页筛选仍未加任务维度
 - 独立任务注册表的清理依赖终态事件；异常中断路径需进一步压测
 - 未做端到端实跑验证（需要带插件 classpath 的 standalone 环境）

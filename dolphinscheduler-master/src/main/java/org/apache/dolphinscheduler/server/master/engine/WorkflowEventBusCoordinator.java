@@ -70,7 +70,9 @@ public class WorkflowEventBusCoordinator implements AutoCloseable {
         final IWorkflowExecuteContext workflowExecuteContext = workflowExecution.getWorkflowExecuteContext();
         final WorkflowInstance workflowInstance = workflowExecuteContext.getWorkflowInstance();
         final Integer workflowInstanceId = workflowInstance.getId();
-        return workflowInstanceId % workflowEventBusFireWorkers.getWorkerSize();
+        // Standalone task executions use negative pseudo workflow instance ids to avoid clashing
+        // with real workflow instances; take the absolute value so the slot is never negative.
+        return Math.abs(workflowInstanceId) % workflowEventBusFireWorkers.getWorkerSize();
     }
 
     @Override

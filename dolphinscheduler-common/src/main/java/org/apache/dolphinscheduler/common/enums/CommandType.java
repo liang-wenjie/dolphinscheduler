@@ -100,6 +100,13 @@ public enum CommandType {
      * Used in dynamic logic task instance.
      */
     DYNAMIC_GENERATION(13, "dynamic generation"),
+    /**
+     * Run a standalone task definition without any workflow or workflow instance.
+     *
+     * <p>This command is consumed by the master and creates a task instance that is not attached
+     * to a workflow instance, so the task can be configured and executed independently.
+     */
+    RUN_TASK_ONLY(14, "run a standalone task definition without workflow"),
     ;
 
     CommandType(int code, String descp) {

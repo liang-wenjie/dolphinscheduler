@@ -18,6 +18,7 @@
 package org.apache.dolphinscheduler.service.expand;
 
 import org.apache.dolphinscheduler.common.enums.CommandType;
+import org.apache.dolphinscheduler.dao.entity.Project;
 import org.apache.dolphinscheduler.dao.entity.TaskInstance;
 import org.apache.dolphinscheduler.dao.entity.WorkflowInstance;
 import org.apache.dolphinscheduler.plugin.task.api.model.Property;
@@ -67,6 +68,23 @@ public interface CuringParamsService {
                                                   @NonNull WorkflowInstance workflowInstance,
                                                   String projectName,
                                                   String workflowDefinitionName);
+
+    /**
+     * Param parsing preparation for a standalone task that runs without any workflow.
+     *
+     * <p>Workflow-scoped built-in parameters are filled with neutral values so the task
+     * parameters still expand correctly.
+     *
+     * @param taskInstance   the task instance being prepared
+     * @param parameters     the parsed task parameters
+     * @param project        the project the task belongs to
+     * @param globalParams   serialized global params supplied at run time, may be {@code null}
+     * @return the expanded parameter map
+     */
+    Map<String, Property> paramParsingPreparationForStandaloneTask(@NonNull TaskInstance taskInstance,
+                                                                   @NonNull AbstractParameters parameters,
+                                                                   @NonNull Project project,
+                                                                   String globalParams);
 
     /**
      * preBuildBusinessParams

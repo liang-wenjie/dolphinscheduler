@@ -17,16 +17,20 @@
 
 package org.apache.dolphinscheduler.scheduler.quartz;
 
+import org.apache.dolphinscheduler.common.enums.CommandType;
 import org.apache.dolphinscheduler.common.enums.Flag;
 import org.apache.dolphinscheduler.common.enums.ReleaseState;
 import org.apache.dolphinscheduler.common.enums.TaskDependType;
+import org.apache.dolphinscheduler.dao.entity.Command;
 import org.apache.dolphinscheduler.dao.entity.Schedule;
+import org.apache.dolphinscheduler.dao.entity.ScheduleTargetType;
 import org.apache.dolphinscheduler.dao.entity.WorkflowDefinition;
 import org.apache.dolphinscheduler.dao.repository.ScheduleDao;
 import org.apache.dolphinscheduler.dao.repository.WorkflowDefinitionDao;
 import org.apache.dolphinscheduler.dao.utils.WorkerGroupUtils;
 import org.apache.dolphinscheduler.extract.master.IWorkflowControlClient;
 import org.apache.dolphinscheduler.extract.master.transportor.workflow.WorkflowScheduleTriggerRequest;
+import org.apache.dolphinscheduler.service.command.CommandService;
 
 import java.util.Date;
 import java.util.Optional;
@@ -54,6 +58,9 @@ public class ProcessScheduleTask extends QuartzJobBean {
     @Autowired
     private IWorkflowControlClient workflowInstanceController;
 
+    @Autowired
+    private CommandService commandService;
+
     @Counted(value = "ds.master.quartz.job.executed")
     @Timed(value = "ds.master.quartz.job.execution.time", percentiles = {0.5, 0.75, 0.95, 0.99}, histogram = true)
     @Override
@@ -75,6 +82,12 @@ public class ProcessScheduleTask extends QuartzJobBean {
         if (schedule == null || ReleaseState.OFFLINE == schedule.getReleaseState()) {
             log.warn("Scheduler: {} does not exist in db，will delete job in quartz", scheduleId);
             deleteJob(context, projectId, scheduleId);
+            return;
+        }
+
+        // A schedule can trigger a standalone task definition instead of a workflow.
+        if (schedule.getScheduleTargetType() == ScheduleTargetType.TASK) {
+            triggerStandaloneTask(schedule, scheduledFireTime);
             return;
         }
 
@@ -120,6 +133,34 @@ public class ProcessScheduleTask extends QuartzJobBean {
                 .dryRun(Flag.NO)
                 .build();
         workflowInstanceController.scheduleTriggerWorkflow(scheduleTriggerRequest);
+    }
+
+    /**
+     * Create a {@link CommandType#RUN_TASK_ONLY} command for a task-bound schedule. The master
+     * consumes it and executes the task directly, without creating a workflow instance.
+     */
+    private void triggerStandaloneTask(Schedule schedule, Date scheduledFireTime) {
+        final Long taskDefinitionCode = schedule.getTaskDefinitionCode();
+        if (taskDefinitionCode == null || taskDefinitionCode <= 0) {
+            log.warn("Task schedule {} does not bind a valid task definition code, skip firing", schedule.getId());
+            return;
+        }
+
+        final Command command = new Command();
+        command.setCommandType(CommandType.RUN_TASK_ONLY);
+        command.setWorkflowDefinitionCode(0L);
+        command.setTaskDefinitionCode(taskDefinitionCode);
+        command.setTaskDefinitionVersion(
+                schedule.getTaskDefinitionVersion() == null ? 0 : schedule.getTaskDefinitionVersion());
+        command.setExecutorId(schedule.getUserId());
+        command.setWorkerGroup(WorkerGroupUtils.getWorkerGroupOrDefault(schedule.getWorkerGroup()));
+        command.setTenantCode(schedule.getTenantCode());
+        command.setEnvironmentCode(schedule.getEnvironmentCode());
+        command.setScheduleTime(scheduledFireTime);
+        command.setDryRun(Flag.NO.getCode());
+        commandService.createCommand(command);
+        log.info("Task schedule {} fired, created RUN_TASK_ONLY command for taskDefinitionCode:{}",
+                schedule.getId(), taskDefinitionCode);
     }
 
     private void deleteJob(JobExecutionContext context, int projectId, int scheduleId) {

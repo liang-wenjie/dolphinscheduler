@@ -92,15 +92,28 @@ public class TaskExecutionContextBuilder {
      * @return TaskExecutionContextBuilder
      */
     public TaskExecutionContextBuilder buildProcessInstanceRelatedInfo(final WorkflowInstance workflowInstance) {
-        taskExecutionContext.setWorkflowInstanceId(workflowInstance.getId());
-        taskExecutionContext.setWorkflowInstanceName(workflowInstance.getName());
-        taskExecutionContext.setProjectCode(workflowInstance.getProjectCode());
-        taskExecutionContext.setScheduleTime(DateUtils.dateToTimeStamp(workflowInstance.getScheduleTime()));
-        taskExecutionContext.setGlobalParams(workflowInstance.getGlobalParams());
-        taskExecutionContext.setExecutorId(workflowInstance.getExecutorId());
-        taskExecutionContext.setTenantCode(workflowInstance.getTenantCode());
-        taskExecutionContext.setWorkflowDefinitionCode(workflowInstance.getWorkflowDefinitionCode());
-        taskExecutionContext.setWorkflowDefinitionVersion(workflowInstance.getWorkflowDefinitionVersion());
+        return buildRuntimeContextRelatedInfo(new WorkflowTaskRuntimeContext(workflowInstance));
+    }
+
+    /**
+     * Build the runtime related info from a {@link TaskRuntimeContext}.
+     *
+     * <p>When the context is standalone (no workflow), the workflow instance id/name and workflow
+     * definition code/version are left empty so the task instance is not attached to any workflow.
+     */
+    public TaskExecutionContextBuilder buildRuntimeContextRelatedInfo(final TaskRuntimeContext runtimeContext) {
+        taskExecutionContext.setWorkflowInstanceId(
+                runtimeContext.getWorkflowInstanceId() == null ? 0 : runtimeContext.getWorkflowInstanceId());
+        taskExecutionContext.setWorkflowInstanceName(runtimeContext.getWorkflowInstanceName());
+        taskExecutionContext.setProjectCode(runtimeContext.getProjectCode());
+        taskExecutionContext.setScheduleTime(DateUtils.dateToTimeStamp(runtimeContext.getScheduleTime()));
+        taskExecutionContext.setGlobalParams(runtimeContext.getGlobalParams());
+        taskExecutionContext.setExecutorId(runtimeContext.getExecutorId());
+        taskExecutionContext.setTenantCode(runtimeContext.getTenantCode());
+        taskExecutionContext.setWorkflowDefinitionCode(runtimeContext.getWorkflowDefinitionCode());
+        taskExecutionContext.setWorkflowDefinitionVersion(
+                runtimeContext.getWorkflowDefinitionVersion() == null ? 0
+                        : runtimeContext.getWorkflowDefinitionVersion());
         return this;
     }
 

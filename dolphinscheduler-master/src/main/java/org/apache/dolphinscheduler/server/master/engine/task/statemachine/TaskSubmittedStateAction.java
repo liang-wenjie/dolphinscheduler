@@ -61,14 +61,17 @@ public class TaskSubmittedStateAction extends AbstractTaskStateAction {
                              final TaskStartLifecycleEvent taskStartEvent) {
         throwExceptionIfStateIsNotMatch(taskExecution);
 
-        if (workflowExecution.isWorkflowReadyPause()) {
-            workflowExecution.getWorkflowEventBus().publish(TaskPausedLifecycleEvent.of(taskExecution));
-            return;
-        }
+        // A standalone task has no workflow that can be paused or stopped.
+        if (workflowExecution != null) {
+            if (workflowExecution.isWorkflowReadyPause()) {
+                workflowExecution.getWorkflowEventBus().publish(TaskPausedLifecycleEvent.of(taskExecution));
+                return;
+            }
 
-        if (workflowExecution.isWorkflowReadyStop()) {
-            workflowExecution.getWorkflowEventBus().publish(TaskKilledLifecycleEvent.of(taskExecution));
-            return;
+            if (workflowExecution.isWorkflowReadyStop()) {
+                workflowExecution.getWorkflowEventBus().publish(TaskKilledLifecycleEvent.of(taskExecution));
+                return;
+            }
         }
 
         tryToDispatchTask(taskExecution);

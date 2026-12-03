@@ -50,6 +50,19 @@ public class Command {
 
     @TableField("workflow_definition_code")
     private long workflowDefinitionCode;
+    /**
+     * The task definition code used when this command runs a standalone task.
+     *
+     * <p>Only meaningful when {@link #commandType} is {@code RUN_TASK_ONLY}; it is {@code 0}
+     * for every workflow-scoped command.
+     */
+    @TableField("task_definition_code")
+    private long taskDefinitionCode;
+    /**
+     * The task definition version used when this command runs a standalone task.
+     */
+    @TableField("task_definition_version")
+    private int taskDefinitionVersion;
 
     @TableField("workflow_definition_version")
     private int workflowDefinitionVersion;

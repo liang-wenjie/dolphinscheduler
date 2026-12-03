@@ -46,11 +46,14 @@ import org.apache.dolphinscheduler.server.master.engine.graph.IWorkflowExecution
 import org.apache.dolphinscheduler.server.master.engine.task.execution.ITaskExecution;
 import org.apache.dolphinscheduler.server.master.engine.task.execution.TaskExecutionContextBuilder;
 import org.apache.dolphinscheduler.server.master.engine.task.execution.TaskExecutionContextCreateRequest;
+import org.apache.dolphinscheduler.server.master.engine.task.execution.TaskRuntimeContext;
+import org.apache.dolphinscheduler.server.master.engine.task.execution.WorkflowTaskRuntimeContext;
 import org.apache.dolphinscheduler.service.expand.CuringParamsService;
 import org.apache.dolphinscheduler.service.process.ProcessService;
 
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -84,9 +87,11 @@ public class TaskExecutionContextFactory {
         final WorkflowInstance workflowInstance = request.getWorkflowInstance();
         final WorkflowDefinition workflowDefinition = request.getWorkflowDefinition();
         final Project project = request.getProject();
+        final TaskRuntimeContext runtimeContext = request.resolveRuntimeContext();
 
-        final List<Property> varPools =
-                generateTaskInstanceVarPool(workflowInstance, request.getTaskDefinition(),
+        final List<Property> varPools = request.isStandalone()
+                ? generateStandaloneTaskVarPool(request.getTaskDefinition())
+                : generateTaskInstanceVarPool(workflowInstance, request.getTaskDefinition(),
                         request.getWorkflowExecutionGraph());
         taskInstance.setVarPool(VarPoolUtils.serializeVarPool(varPools));
 
@@ -95,10 +100,10 @@ public class TaskExecutionContextFactory {
                 .buildTaskInstanceRelatedInfo(taskInstance)
                 .buildEnvironmentConfig(getEnvironmentConfigFromDB(taskInstance).orElse(null))
                 .buildTaskDefinitionRelatedInfo(request.getTaskDefinition())
-                .buildProcessInstanceRelatedInfo(request.getWorkflowInstance())
+                .buildRuntimeContextRelatedInfo(runtimeContext)
                 .buildResourceParameters(getResourceParameters(taskInstance))
                 // todo: use TaskRuntimeParameters to replace Map<String, Property> in TaskExecutionContext
-                .buildPrepareParams(getPrepareParams(taskInstance, workflowInstance, workflowDefinition, project))
+                .buildPrepareParams(getPrepareParams(taskInstance, runtimeContext, workflowDefinition, project))
                 .buildK8sTaskRelatedInfo(getK8sTaskExecutionContext(taskInstance))
                 .create();
     }
@@ -165,17 +170,25 @@ public class TaskExecutionContextFactory {
     }
 
     private Map<String, Property> getPrepareParams(final TaskInstance taskInstance,
-                                                   final WorkflowInstance workflowInstance,
+                                                   final TaskRuntimeContext runtimeContext,
                                                    final WorkflowDefinition workflowDefinition,
                                                    final Project project) {
         final AbstractParameters baseParam = TaskPluginManager.parseTaskParameters(
                 taskInstance.getTaskType(),
                 taskInstance.getTaskParams());
 
+        if (runtimeContext.isStandalone()) {
+            return curingParamsService.paramParsingPreparationForStandaloneTask(
+                    taskInstance,
+                    baseParam,
+                    project,
+                    runtimeContext.getGlobalParams());
+        }
+
         return curingParamsService.paramParsingPreparation(
                 taskInstance,
                 baseParam,
-                workflowInstance,
+                ((WorkflowTaskRuntimeContext) runtimeContext).getWorkflowInstance(),
                 project.getName(),
                 workflowDefinition.getName());
     }
@@ -190,6 +203,17 @@ public class TaskExecutionContextFactory {
             throw new IllegalArgumentException("Cannot find the environment: " + taskInstance.getEnvironmentCode());
         }
         return Optional.ofNullable(environmentOptional.get().getConfig());
+    }
+
+    /**
+     * Generate the var pool for a standalone task.
+     *
+     * <p>A standalone task has no predecessor tasks and no workflow var pool, so there is no
+     * upstream var pool to merge; the task's own local parameters are expanded directly by
+     * {@link CuringParamsService#paramParsingPreparationForStandaloneTask}.
+     */
+    private List<Property> generateStandaloneTaskVarPool(TaskDefinition taskDefinition) {
+        return Collections.emptyList();
     }
 
     // The predecessors of the task instance will be used to generate the var pool.

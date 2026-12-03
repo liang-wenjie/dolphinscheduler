@@ -30,9 +30,12 @@ import org.apache.dolphinscheduler.plugin.task.api.model.Property;
 import org.apache.dolphinscheduler.plugin.task.api.utils.VarPoolUtils;
 import org.apache.dolphinscheduler.server.master.engine.AbstractLifecycleEvent;
 import org.apache.dolphinscheduler.server.master.engine.ITaskGroupCoordinator;
+import org.apache.dolphinscheduler.server.master.engine.WorkflowEventBusCoordinator;
 import org.apache.dolphinscheduler.server.master.engine.graph.IWorkflowExecutionGraph;
 import org.apache.dolphinscheduler.server.master.engine.task.client.ITaskExecutorClient;
 import org.apache.dolphinscheduler.server.master.engine.task.execution.ITaskExecution;
+import org.apache.dolphinscheduler.server.master.engine.task.execution.TaskOnlyExecution;
+import org.apache.dolphinscheduler.server.master.engine.task.execution.TaskOnlyWorkflowExecution;
 import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.TaskDispatchLifecycleEvent;
 import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.TaskDispatchedLifecycleEvent;
 import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.TaskFailedLifecycleEvent;
@@ -69,6 +72,9 @@ public abstract class AbstractTaskStateAction implements ITaskStateAction {
 
     @Autowired
     protected ITaskExecutorClient taskExecutorClient;
+
+    @Autowired
+    protected WorkflowEventBusCoordinator workflowEventBusCoordinator;
 
     /**
      * Whether the task needs to acquire the task group slot.
@@ -107,6 +113,12 @@ public abstract class AbstractTaskStateAction implements ITaskStateAction {
 
         if (taskExecution.isTaskInstanceCanRetry()) {
             taskExecution.getWorkflowEventBus().publish(TaskRetryLifecycleEvent.of(taskExecution));
+            return;
+        }
+
+        // A standalone task has no DAG to transition, the task instance terminal state is enough.
+        if (taskExecution.isStandalone()) {
+            finishStandaloneTask(taskExecution);
             return;
         }
 
@@ -171,6 +183,10 @@ public abstract class AbstractTaskStateAction implements ITaskStateAction {
                               final TaskPausedLifecycleEvent taskPausedEvent) {
         releaseTaskInstanceResourcesIfNeeded(taskExecution);
         persistentTaskInstancePausedEventToDB(taskExecution, taskPausedEvent);
+        if (taskExecution.isStandalone()) {
+            finishStandaloneTask(taskExecution);
+            return;
+        }
         taskExecution.getWorkflowExecutionGraph().markTaskExecutionChainPause(taskExecution);
         publishWorkflowInstanceTopologyLogicalTransitionEvent(workflowExecution, taskExecution);
     }
@@ -187,6 +203,10 @@ public abstract class AbstractTaskStateAction implements ITaskStateAction {
                               final TaskKilledLifecycleEvent taskInstanceKillEvent) {
         releaseTaskInstanceResourcesIfNeeded(taskExecution);
         persistentTaskInstanceKilledEventToDB(taskExecution, taskInstanceKillEvent);
+        if (taskExecution.isStandalone()) {
+            finishStandaloneTask(taskExecution);
+            return;
+        }
         taskExecution.getWorkflowExecutionGraph().markTaskExecutionChainKill(taskExecution);
         publishWorkflowInstanceTopologyLogicalTransitionEvent(workflowExecution, taskExecution);
     }
@@ -212,6 +232,13 @@ public abstract class AbstractTaskStateAction implements ITaskStateAction {
             taskExecution.getWorkflowEventBus().publish(TaskRetryLifecycleEvent.of(taskExecution));
             return;
         }
+
+        // A standalone task has no DAG to transition, the task instance terminal state is enough.
+        if (taskExecution.isStandalone()) {
+            finishStandaloneTask(taskExecution);
+            return;
+        }
+
         // If all successors are condition tasks, then the task will not be marked as failure.
         // And the DAG will continue to execute.
         final IWorkflowExecutionGraph workflowExecutionGraph = taskExecution.getWorkflowExecutionGraph();
@@ -240,6 +267,10 @@ public abstract class AbstractTaskStateAction implements ITaskStateAction {
                                final TaskSuccessLifecycleEvent taskSuccessEvent) {
         releaseTaskInstanceResourcesIfNeeded(taskExecution);
         persistentTaskInstanceSuccessEventToDB(taskExecution, taskSuccessEvent);
+        if (taskExecution.isStandalone()) {
+            finishStandaloneTask(taskExecution);
+            return;
+        }
         mergeTaskVarPoolToWorkflow(workflowExecution, taskExecution);
         publishWorkflowInstanceTopologyLogicalTransitionEvent(workflowExecution, taskExecution);
     }
@@ -308,6 +339,22 @@ public abstract class AbstractTaskStateAction implements ITaskStateAction {
                         WorkflowTopologyLogicalTransitionWithTaskFinishLifecycleEvent.of(
                                 workflowExecution,
                                 taskExecution));
+    }
+
+    /**
+     * Deregister a standalone task execution from the master event loop once it reaches a
+     * terminal state. Standalone executions are not tracked by a workflow state machine, so the
+     * task state action is the only place that can release them.
+     */
+    protected void finishStandaloneTask(final ITaskExecution taskExecution) {
+        if (!(taskExecution instanceof TaskOnlyExecution)) {
+            return;
+        }
+        final TaskOnlyExecution taskOnlyExecution = (TaskOnlyExecution) taskExecution;
+        final TaskOnlyWorkflowExecution adapter = taskOnlyExecution.getWorkflowExecutionAdapter();
+        if (adapter != null) {
+            workflowEventBusCoordinator.unRegisterWorkflowEventBus(adapter);
+        }
     }
 
     protected void throwExceptionIfStateIsNotMatch(final ITaskExecution taskExecution) {

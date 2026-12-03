@@ -106,4 +106,29 @@ public interface ExecutorService {
                                 Long environmentCode,
                                 Map<String, String> startParams,
                                 int dryRun);
+
+    /**
+     * Run a standalone task definition, without any workflow.
+     *
+     * <p>The task instance is created directly and executed on a worker; no workflow instance is
+     * created. Returns the id of the created task instance.
+     *
+     * @param loginUser             login user
+     * @param projectCode           project code
+     * @param taskDefinitionCode    task definition code
+     * @param taskDefinitionVersion task definition version
+     * @param workerGroup           worker group name, may be {@code null} to use the task default
+     * @param tenantCode            tenant code, may be {@code null} to use the default tenant
+     * @param environmentCode       environment code, may be {@code null}
+     * @param startParams           the global param values passed to this run
+     * @param dryRun                dry run flag
+     * @return the created task instance id
+     */
+    int runTaskDefinition(User loginUser, long projectCode,
+                          long taskDefinitionCode, int taskDefinitionVersion,
+                          String workerGroup,
+                          String tenantCode,
+                          Long environmentCode,
+                          Map<String, String> startParams,
+                          int dryRun);
 }

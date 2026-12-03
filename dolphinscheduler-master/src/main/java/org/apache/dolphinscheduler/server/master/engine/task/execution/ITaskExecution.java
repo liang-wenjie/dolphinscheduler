@@ -25,6 +25,8 @@ import org.apache.dolphinscheduler.server.master.engine.WorkflowEventBus;
 import org.apache.dolphinscheduler.server.master.engine.graph.IWorkflowExecutionGraph;
 import org.apache.dolphinscheduler.server.master.engine.workflow.execution.WorkflowExecution;
 
+import javax.annotation.Nullable;
+
 /**
  * The interface represent a running TaskInstance which belongs to a {@link WorkflowExecution}.
  */
@@ -95,11 +97,29 @@ public interface ITaskExecution
 
     IWorkflowExecutionGraph getWorkflowExecutionGraph();
 
+    /**
+     * The owning workflow instance, or {@code null} when this is a standalone task execution.
+     */
+    @Nullable
     WorkflowInstance getWorkflowInstance();
+
+    /**
+     * Whether this task execution runs without any workflow.
+     */
+    default boolean isStandalone() {
+        return getWorkflowInstance() == null;
+    }
 
     TaskInstance getTaskInstance();
 
     TaskDefinition getTaskDefinition();
 
     TaskExecutionContext getTaskExecutionContext();
+
+    /**
+     * The execution priority used to order task executions on the master.
+     */
+    default int getPriority() {
+        return 0;
+    }
 }

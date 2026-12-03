@@ -24,6 +24,8 @@ import org.apache.dolphinscheduler.dao.entity.WorkflowDefinition;
 import org.apache.dolphinscheduler.dao.entity.WorkflowInstance;
 import org.apache.dolphinscheduler.server.master.engine.graph.IWorkflowExecutionGraph;
 
+import javax.annotation.Nullable;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -33,11 +35,41 @@ import lombok.Getter;
 @AllArgsConstructor
 public class TaskExecutionContextCreateRequest {
 
+    @Nullable
     private IWorkflowExecutionGraph workflowExecutionGraph;
+    @Nullable
     private WorkflowDefinition workflowDefinition;
+    @Nullable
     private WorkflowInstance workflowInstance;
     private TaskDefinition taskDefinition;
     private TaskInstance taskInstance;
     private Project project;
 
+    /**
+     * The runtime context of this execution. When absent, it is derived from
+     * {@link #workflowInstance} to keep the workflow-driven path behaviour unchanged.
+     */
+    @Nullable
+    private TaskRuntimeContext runtimeContext;
+
+    /**
+     * Resolve the runtime context, falling back to the workflow instance.
+     */
+    public TaskRuntimeContext resolveRuntimeContext() {
+        if (runtimeContext != null) {
+            return runtimeContext;
+        }
+        if (workflowInstance != null) {
+            return new WorkflowTaskRuntimeContext(workflowInstance);
+        }
+        throw new IllegalStateException(
+                "Either runtimeContext or workflowInstance must be provided to build a TaskExecutionContext");
+    }
+
+    /**
+     * Whether this request describes a standalone (workflow-less) execution.
+     */
+    public boolean isStandalone() {
+        return workflowInstance == null;
+    }
 }

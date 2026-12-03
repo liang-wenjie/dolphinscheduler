@@ -46,7 +46,35 @@ public class Schedule {
     @TableId(value = "id", type = IdType.AUTO)
     private Integer id;
 
+    /**
+     * The workflow definition code bound by this schedule.
+     *
+     * <p>Kept as a primitive for backward compatibility with the existing workflow-schedule code
+     * paths; for a task-only schedule it is {@code 0}.
+     */
+    @TableField("workflow_definition_code")
     private long workflowDefinitionCode;
+
+    /**
+     * The standalone task definition code bound by this schedule.
+     *
+     * <p>Only meaningful when {@link #scheduleTargetType} is {@link ScheduleTargetType#TASK};
+     * it is {@code null} for workflow schedules.
+     */
+    @TableField("task_definition_code")
+    private Long taskDefinitionCode;
+
+    /**
+     * The standalone task definition version bound by this schedule.
+     */
+    @TableField("task_definition_version")
+    private Integer taskDefinitionVersion;
+
+    /**
+     * Whether this schedule triggers a workflow or a standalone task.
+     */
+    @TableField("schedule_target_type")
+    private ScheduleTargetType scheduleTargetType = ScheduleTargetType.WORKFLOW;
 
     @TableField(exist = false)
     private String workflowDefinitionName;

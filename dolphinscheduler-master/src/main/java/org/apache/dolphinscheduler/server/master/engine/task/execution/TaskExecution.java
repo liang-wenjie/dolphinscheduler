@@ -187,8 +187,7 @@ public class TaskExecution implements ITaskExecution {
         if (other == null) {
             return 1;
         }
-        int workflowInstancePriorityCompareResult = workflowInstance.getWorkflowInstancePriority().getCode() -
-                other.getWorkflowInstance().getWorkflowInstancePriority().getCode();
+        int workflowInstancePriorityCompareResult = getPriority() - other.getPriority();
         if (workflowInstancePriorityCompareResult != 0) {
             return workflowInstancePriorityCompareResult;
         }
@@ -208,6 +207,19 @@ public class TaskExecution implements ITaskExecution {
         }
         // earlier submit time, higher priority
         return taskInstance.getFirstSubmitTime().compareTo(other.getTaskInstance().getFirstSubmitTime());
+    }
+
+    /**
+     * The execution priority. Derived from the owning workflow instance when present, otherwise
+     * from the task definition so standalone executions can still be ordered.
+     */
+    @Override
+    public int getPriority() {
+        final WorkflowInstance instance = getWorkflowInstance();
+        if (instance != null && instance.getWorkflowInstancePriority() != null) {
+            return instance.getWorkflowInstancePriority().getCode();
+        }
+        return taskDefinition.getTaskPriority() == null ? 0 : taskDefinition.getTaskPriority().getCode();
     }
 
     @Override

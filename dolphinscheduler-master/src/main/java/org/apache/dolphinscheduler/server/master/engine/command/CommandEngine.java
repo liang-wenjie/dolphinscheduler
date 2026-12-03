@@ -20,6 +20,7 @@ package org.apache.dolphinscheduler.server.master.engine.command;
 import static java.util.concurrent.CompletableFuture.supplyAsync;
 
 import org.apache.dolphinscheduler.common.constants.Constants;
+import org.apache.dolphinscheduler.common.enums.CommandType;
 import org.apache.dolphinscheduler.common.enums.WorkflowExecutionStatus;
 import org.apache.dolphinscheduler.common.thread.BaseDaemonThread;
 import org.apache.dolphinscheduler.common.thread.ThreadUtils;
@@ -35,6 +36,11 @@ import org.apache.dolphinscheduler.server.master.config.MasterServerLoadProtecti
 import org.apache.dolphinscheduler.server.master.engine.IWorkflowRepository;
 import org.apache.dolphinscheduler.server.master.engine.WorkflowEventBusCoordinator;
 import org.apache.dolphinscheduler.server.master.engine.exceptions.CommandDuplicateHandleException;
+import org.apache.dolphinscheduler.server.master.engine.task.execution.TaskOnlyExecution;
+import org.apache.dolphinscheduler.server.master.engine.task.execution.TaskOnlyExecutionFactory;
+import org.apache.dolphinscheduler.server.master.engine.task.execution.TaskOnlyExecutionRegistry;
+import org.apache.dolphinscheduler.server.master.engine.task.execution.TaskOnlyWorkflowExecution;
+import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.TaskStartLifecycleEvent;
 import org.apache.dolphinscheduler.server.master.engine.workflow.execution.IWorkflowExecution;
 import org.apache.dolphinscheduler.server.master.engine.workflow.execution.WorkflowExecutionFactory;
 import org.apache.dolphinscheduler.server.master.engine.workflow.lifecycle.event.WorkflowStartLifecycleEvent;
@@ -83,6 +89,12 @@ public class CommandEngine extends BaseDaemonThread implements AutoCloseable {
 
     @Autowired
     private WorkflowExecutionFactory workflowExecutionFactory;
+
+    @Autowired
+    private TaskOnlyExecutionFactory taskOnlyExecutionFactory;
+
+    @Autowired
+    private TaskOnlyExecutionRegistry taskOnlyExecutionRegistry;
 
     @Autowired
     private MetricsProvider metricsProvider;
@@ -143,8 +155,7 @@ public class CommandEngine extends BaseDaemonThread implements AutoCloseable {
                         LogUtils.setWorkflowInstanceIdMDC(command.getWorkflowInstanceId());
                         return command;
                     }, commandHandleThreadPool)
-                            .thenApply(this::bootstrapCommand)
-                            .thenAccept(this::bootstrapWorkflowExecution)
+                            .thenAccept(this::bootstrap)
                             .thenAccept((unused) -> bootstrapSuccess(command))
                             .exceptionally(throwable -> bootstrapError(command, throwable))
                             .whenComplete((result, throwable) -> LogUtils.removeWorkflowInstanceIdMDC());
@@ -163,8 +174,44 @@ public class CommandEngine extends BaseDaemonThread implements AutoCloseable {
         }
     }
 
+    /**
+     * Bootstrap a command: workflow-scoped commands create a workflow execution, while
+     * {@link CommandType#RUN_TASK_ONLY} creates a standalone task execution.
+     */
+    private void bootstrap(Command command) {
+        if (command.getCommandType() == CommandType.RUN_TASK_ONLY) {
+            bootstrapTaskOnlyExecution(command);
+            return;
+        }
+        final IWorkflowExecution workflowExecution = bootstrapCommand(command);
+        bootstrapWorkflowExecution(workflowExecution);
+    }
+
     private IWorkflowExecution bootstrapCommand(Command command) {
         return workflowExecutionFactory.createWorkflowExecuteRunnable(command);
+    }
+
+    /**
+     * Bootstrap a standalone task execution.
+     *
+     * <p>The task is executed through the very same task state machine and dispatcher as a
+     * workflow task, but no {@code WorkflowInstance} is created. The event bus is registered with
+     * a lightweight {@link TaskOnlyWorkflowExecution} adapter so the master event loop can drive
+     * the task lifecycle events.
+     */
+    private void bootstrapTaskOnlyExecution(Command command) {
+        final TaskOnlyExecution taskExecution = taskOnlyExecutionFactory.create(command);
+        taskExecution.initializeFirstRunTaskInstance();
+
+        final TaskOnlyWorkflowExecution workflowExecution =
+                new TaskOnlyWorkflowExecution(taskExecution.getWorkflowEventBus(), taskExecution);
+        taskExecution.bindWorkflowExecutionAdapter(workflowExecution);
+        taskOnlyExecutionRegistry.put(taskExecution.getId(), taskExecution);
+
+        workflowEventBusCoordinator.registerWorkflowEventBus(workflowExecution);
+        taskExecution.getWorkflowEventBus().publish(TaskStartLifecycleEvent.of(taskExecution));
+        log.info("Success bootstrap standalone task execution, taskDefinitionCode:{}, taskInstanceId:{}",
+                command.getTaskDefinitionCode(), taskExecution.getId());
     }
 
     private CompletableFuture<Void> bootstrapWorkflowExecution(IWorkflowExecution workflowExecution) {
@@ -204,13 +251,18 @@ public class CommandEngine extends BaseDaemonThread implements AutoCloseable {
 
         transactionTemplate.execute(status -> {
             log.warn("Failed bootstrap command {} ", JSONUtils.toPrettyJsonString(command), throwable);
-            final int workflowInstanceId = command.getWorkflowInstanceId();
 
-            workflowInstanceDao.forceUpdateWorkflowInstanceState(workflowInstanceId, WorkflowExecutionStatus.FAILURE);
-            WorkflowInstanceMetrics.recordWorkflowInstanceFinish(
-                    WorkflowExecutionStatus.FAILURE,
-                    command.getWorkflowDefinitionCode());
-            log.info("Set workflow instance {} state to FAILURE", workflowInstanceId);
+            // A standalone task has no workflow instance to mark as failed.
+            if (command.getCommandType() != CommandType.RUN_TASK_ONLY) {
+                final int workflowInstanceId = command.getWorkflowInstanceId();
+
+                workflowInstanceDao.forceUpdateWorkflowInstanceState(workflowInstanceId,
+                        WorkflowExecutionStatus.FAILURE);
+                WorkflowInstanceMetrics.recordWorkflowInstanceFinish(
+                        WorkflowExecutionStatus.FAILURE,
+                        command.getWorkflowDefinitionCode());
+                log.info("Set workflow instance {} state to FAILURE", workflowInstanceId);
+            }
 
             commandService.moveToErrorCommand(command, ExceptionUtils.getStackTrace(throwable));
             log.info("Move command {} to error command table", command.getId());

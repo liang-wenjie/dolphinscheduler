@@ -51,6 +51,11 @@ public class TaskDispatchStateAction extends AbstractTaskStateAction {
                              final ITaskExecution taskExecution,
                              final TaskStartLifecycleEvent taskStartEvent) {
         throwExceptionIfStateIsNotMatch(taskExecution);
+        // A standalone task is not recovered from a workflow failover, it just goes to dispatch.
+        if (taskExecution.isStandalone()) {
+            super.tryToDispatchTask(taskExecution);
+            return;
+        }
         taskExecution.getWorkflowEventBus().publish(TaskFailoverLifecycleEvent.of(taskExecution));
     }
 

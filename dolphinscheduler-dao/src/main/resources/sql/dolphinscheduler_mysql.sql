@@ -325,7 +325,9 @@ DROP TABLE IF EXISTS `t_ds_command`;
 CREATE TABLE `t_ds_command` (
   `id`                        int(11)    NOT NULL AUTO_INCREMENT COMMENT 'key',
   `command_type`              tinyint(4) DEFAULT NULL COMMENT 'Command type: 0 start workflow, 1 start execution from current node, 2 resume fault-tolerant workflow, 3 resume pause workflow, 4 start execution from failed node, 5 complement, 6 schedule, 7 rerun, 8 pause, 9 stop, 10 resume waiting thread',
-  `workflow_definition_code`   bigint(20) NOT NULL COMMENT 'workflow definition code',
+  `workflow_definition_code`   bigint(20) NOT NULL DEFAULT '0' COMMENT 'workflow definition code',
+  `task_definition_code`      bigint(20) NOT NULL DEFAULT '0' COMMENT 'standalone task definition code, only used by RUN_TASK_ONLY command',
+  `task_definition_version`   int(11) NOT NULL DEFAULT '0' COMMENT 'standalone task definition version, only used by RUN_TASK_ONLY command',
   `workflow_definition_version` int(11) DEFAULT '0' COMMENT 'workflow definition version',
   `workflow_instance_id`       int(11) DEFAULT '0' COMMENT 'workflow instance id',
   `command_param`             text COMMENT 'json command parameters',
@@ -854,7 +856,10 @@ CREATE TABLE `t_ds_resources` (
 DROP TABLE IF EXISTS `t_ds_schedules`;
 CREATE TABLE `t_ds_schedules` (
   `id` int(11) NOT NULL AUTO_INCREMENT COMMENT 'key',
-  `workflow_definition_code` bigint(20) NOT NULL COMMENT 'workflow definition code',
+  `workflow_definition_code` bigint(20) DEFAULT NULL COMMENT 'workflow definition code',
+  `task_definition_code` bigint(20) DEFAULT NULL COMMENT 'standalone task definition code',
+  `task_definition_version` int(11) DEFAULT NULL COMMENT 'standalone task definition version',
+  `schedule_target_type` tinyint(4) NOT NULL DEFAULT '0' COMMENT 'schedule target type: 0 workflow, 1 standalone task',
   `start_time` datetime NOT NULL COMMENT 'start time',
   `end_time` datetime NOT NULL COMMENT 'end time',
   `timezone_id` varchar(40) DEFAULT NULL COMMENT 'schedule timezone id',
@@ -873,7 +878,8 @@ CREATE TABLE `t_ds_schedules` (
   `create_time` datetime NOT NULL COMMENT 'create time',
   `update_time` datetime NOT NULL COMMENT 'update time',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_workflow_definition_code` (`workflow_definition_code`)
+  UNIQUE KEY `uniq_workflow_definition_code` (`workflow_definition_code`),
+  UNIQUE KEY `uniq_task_definition_code` (`task_definition_code`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8 COLLATE = utf8_bin;
 
 -- ----------------------------

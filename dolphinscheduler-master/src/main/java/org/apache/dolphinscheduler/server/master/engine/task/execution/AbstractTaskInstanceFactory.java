@@ -17,6 +17,7 @@
 
 package org.apache.dolphinscheduler.server.master.engine.task.execution;
 
+import org.apache.dolphinscheduler.common.enums.Flag;
 import org.apache.dolphinscheduler.dao.entity.TaskDefinition;
 import org.apache.dolphinscheduler.dao.entity.TaskInstance;
 import org.apache.dolphinscheduler.dao.entity.WorkflowInstance;
@@ -91,19 +92,31 @@ public abstract class AbstractTaskInstanceFactory<BUILDER extends ITaskInstanceF
     }
 
     protected void injectMetadataFromWorkflowInstance(TaskInstance taskInstance, WorkflowInstance workflowInstance) {
-        taskInstance.setWorkflowInstanceId(workflowInstance.getId());
-        taskInstance.setWorkflowInstanceName(workflowInstance.getName());
-        taskInstance.setProjectCode(workflowInstance.getProjectCode());
+        injectMetadataFromRuntimeContext(taskInstance, new WorkflowTaskRuntimeContext(workflowInstance));
+    }
+
+    /**
+     * Inject the runtime metadata (project, executor, var pool, dry run, ...) from a
+     * {@link TaskRuntimeContext}.
+     *
+     * <p>When the context is standalone, the workflow instance id/name are left unset so the task
+     * instance is not attached to any workflow.
+     */
+    protected void injectMetadataFromRuntimeContext(TaskInstance taskInstance, TaskRuntimeContext runtimeContext) {
+        taskInstance.setWorkflowInstanceId(
+                runtimeContext.getWorkflowInstanceId() == null ? 0 : runtimeContext.getWorkflowInstanceId());
+        taskInstance.setWorkflowInstanceName(runtimeContext.getWorkflowInstanceName());
+        taskInstance.setProjectCode(runtimeContext.getProjectCode());
         taskInstance.setWorkerGroup(
                 WorkerGroupUtils.getWorkerGroupOrDefault(
-                        taskInstance.getWorkerGroup(), workflowInstance.getWorkerGroup()));
+                        taskInstance.getWorkerGroup(), runtimeContext.getWorkerGroup()));
         taskInstance.setEnvironmentCode(
                 EnvironmentUtils.getEnvironmentCodeOrDefault(
-                        taskInstance.getEnvironmentCode(), workflowInstance.getEnvironmentCode()));
-        taskInstance.setExecutorId(workflowInstance.getExecutorId());
-        taskInstance.setVarPool(workflowInstance.getVarPool());
-        taskInstance.setExecutorName(workflowInstance.getExecutorName());
-        taskInstance.setDryRun(workflowInstance.getDryRun());
+                        taskInstance.getEnvironmentCode(), runtimeContext.getEnvironmentCode()));
+        taskInstance.setExecutorId(runtimeContext.getExecutorId());
+        taskInstance.setVarPool(runtimeContext.getVarPool());
+        taskInstance.setExecutorName(runtimeContext.getExecutorName());
+        taskInstance.setDryRun(runtimeContext.isDryRun() ? Flag.YES.getCode() : Flag.NO.getCode());
     }
 
 }

@@ -318,6 +318,8 @@ CREATE TABLE t_ds_command
     id                         int(11) NOT NULL AUTO_INCREMENT,
     command_type               tinyint(4) DEFAULT NULL,
     workflow_definition_code    bigint(20) DEFAULT NULL,
+    task_definition_code       bigint(20) DEFAULT 0,
+    task_definition_version    int(11) DEFAULT 0,
     command_param              text,
     task_depend_type           tinyint(4) DEFAULT NULL,
     failure_strategy           tinyint(4) DEFAULT '0',
@@ -853,7 +855,10 @@ DROP TABLE IF EXISTS t_ds_schedules CASCADE;
 CREATE TABLE t_ds_schedules
 (
     id                        int(11) NOT NULL AUTO_INCREMENT,
-    workflow_definition_code   bigint(20) NOT NULL,
+    workflow_definition_code   bigint(20) DEFAULT NULL,
+    task_definition_code      bigint(20) DEFAULT NULL,
+    task_definition_version   int(11) DEFAULT NULL,
+    schedule_target_type      tinyint(4) NOT NULL DEFAULT 0,
     start_time                datetime     NOT NULL,
     end_time                  datetime     NOT NULL,
     timezone_id               varchar(40) DEFAULT NULL,
@@ -872,7 +877,8 @@ CREATE TABLE t_ds_schedules
     create_time               datetime     NOT NULL,
     update_time               datetime     NOT NULL,
     PRIMARY KEY (id),
-    UNIQUE KEY `uniq_schedules_workflow_definition_code` (`workflow_definition_code`)
+    UNIQUE KEY `uniq_schedules_workflow_definition_code` (`workflow_definition_code`),
+    UNIQUE KEY `uniq_schedules_task_definition_code` (`task_definition_code`)
 );
 
 -- ----------------------------

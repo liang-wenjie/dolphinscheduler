@@ -34,6 +34,7 @@ import org.apache.dolphinscheduler.common.enums.CommandType;
 import org.apache.dolphinscheduler.common.utils.DateUtils;
 import org.apache.dolphinscheduler.common.utils.JSONUtils;
 import org.apache.dolphinscheduler.common.utils.placeholder.BusinessTimeUtils;
+import org.apache.dolphinscheduler.dao.entity.Project;
 import org.apache.dolphinscheduler.dao.entity.ProjectParameter;
 import org.apache.dolphinscheduler.dao.entity.TaskInstance;
 import org.apache.dolphinscheduler.dao.entity.WorkflowInstance;
@@ -221,6 +222,112 @@ public class CuringParamsServiceImpl implements CuringParamsService {
         resolvePlaceholders(prepareParamsMap);
 
         return prepareParamsMap;
+    }
+
+    @Override
+    public Map<String, Property> paramParsingPreparationForStandaloneTask(@NonNull TaskInstance taskInstance,
+                                                                          @NonNull AbstractParameters parameters,
+                                                                          @NonNull Project project,
+                                                                          String globalParams) {
+        Map<String, Property> prepareParamsMap = new HashMap<>();
+
+        // 1. Built-in parameters. A standalone task has no workflow, so the workflow-scoped
+        // built-in values are filled with neutral values.
+        Map<String, String> builtInParams = parseStandaloneBuiltInParamsMap(taskInstance, project);
+        safePutAll(prepareParamsMap, ParameterUtils.getUserDefParamsMap(builtInParams));
+
+        // 2. Project-level parameters
+        Map<String, Property> projectParams = getProjectParameterMap(taskInstance.getProjectCode());
+        safePutAll(prepareParamsMap, projectParams);
+
+        // 3. Run-time global parameters supplied when triggering the task
+        Map<String, Property> runTimeGlobalParams = parseStandaloneGlobalParamsMap(globalParams);
+        safePutAll(prepareParamsMap, runTimeGlobalParams);
+
+        // 4. Task-local parameters
+        Map<String, Property> localParams = parseLocalParamsMap(parameters);
+        safePutAll(prepareParamsMap, localParams);
+
+        // 5. VarPool: override values only for existing IN-direction parameters
+        List<Property> varPools = parseVarPool(taskInstance);
+        if (CollectionUtils.isNotEmpty(varPools)) {
+            for (Property varPool : varPools) {
+                if (StringUtils.isBlank(varPool.getProp())) {
+                    continue;
+                }
+                Property targetParam = prepareParamsMap.get(varPool.getProp());
+                if (targetParam != null && Direct.IN.equals(targetParam.getDirect())) {
+                    targetParam.setValue(varPool.getValue());
+                }
+            }
+        }
+
+        // 6. Inject business/scheduling parameters (e.g., ${datetime})
+        Map<String, Property> businessParams = preBuildStandaloneBusinessParams(taskInstance);
+        safePutAll(prepareParamsMap, businessParams);
+
+        // 7. Resolve all placeholders using the current parameter context
+        resolvePlaceholders(prepareParamsMap);
+
+        return prepareParamsMap;
+    }
+
+    /**
+     * Build the built-in parameters for a standalone task.
+     *
+     * <p>Workflow-scoped parameters ({@code system.workflow.instance.id},
+     * {@code system.workflow.definition.code}) are set to {@code 0} since no workflow is involved.
+     */
+    private Map<String, String> parseStandaloneBuiltInParamsMap(TaskInstance taskInstance, Project project) {
+        Map<String, String> params = new HashMap<>();
+        params.put(PARAMETER_WORKFLOW_INSTANCE_ID, "0");
+        params.put(PARAMETER_WORKFLOW_DEFINITION_CODE, "0");
+        params.put(PARAMETER_WORKFLOW_DEFINITION_NAME, "");
+        params.put(PARAMETER_PROJECT_CODE, Long.toString(taskInstance.getProjectCode()));
+        params.put(PARAMETER_PROJECT_NAME, project.getName());
+        params.put(PARAMETER_TASK_INSTANCE_ID, Integer.toString(taskInstance.getId()));
+        params.put(PARAMETER_TASK_DEFINITION_CODE, Long.toString(taskInstance.getTaskCode()));
+        params.put(PARAMETER_TASK_DEFINITION_NAME, taskInstance.getName());
+        return params;
+    }
+
+    /**
+     * Parse the run-time global parameters supplied when triggering a standalone task.
+     */
+    private Map<String, Property> parseStandaloneGlobalParamsMap(String globalParams) {
+        if (StringUtils.isBlank(globalParams)) {
+            return Collections.emptyMap();
+        }
+        try {
+            final List<Property> globalParamList = GlobalParameterUtils.deserializeGlobalParameter(globalParams);
+            if (CollectionUtils.isEmpty(globalParamList)) {
+                return Collections.emptyMap();
+            }
+            return globalParamList.stream()
+                    .filter(prop -> StringUtils.isNotBlank(prop.getProp()))
+                    .collect(Collectors.toMap(
+                            Property::getProp,
+                            Function.identity(),
+                            (v1, v2) -> v2));
+        } catch (Exception ex) {
+            log.warn("Failed to parse standalone global params: {}", globalParams, ex);
+            return Collections.emptyMap();
+        }
+    }
+
+    /**
+     * Build the business/scheduling parameters for a standalone task, using the task instance's
+     * submit time as the logical schedule time.
+     */
+    private Map<String, Property> preBuildStandaloneBusinessParams(TaskInstance taskInstance) {
+        final Date scheduleTime = taskInstance.getSubmitTime() == null ? new Date() : taskInstance.getSubmitTime();
+        final Map<String, Property> params = new HashMap<>();
+        final String dateTime = DateUtils.format(scheduleTime, DateConstants.PARAMETER_FORMAT_TIME, null);
+        final Property dateTimeProperty = new Property();
+        dateTimeProperty.setValue(dateTime);
+        dateTimeProperty.setProp(DateConstants.PARAMETER_DATETIME);
+        params.put(DateConstants.PARAMETER_DATETIME, dateTimeProperty);
+        return params;
     }
 
     /**

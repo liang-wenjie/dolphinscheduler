@@ -252,7 +252,9 @@ DROP TABLE IF EXISTS t_ds_command;
 CREATE TABLE t_ds_command (
   id int NOT NULL  ,
   command_type              int DEFAULT NULL ,
-  workflow_definition_code   bigint NOT NULL ,
+  workflow_definition_code   bigint NOT NULL DEFAULT 0 ,
+  task_definition_code      bigint NOT NULL DEFAULT 0 ,
+  task_definition_version   int NOT NULL DEFAULT 0 ,
   command_param             text ,
   task_depend_type          int DEFAULT NULL ,
   failure_strategy          int DEFAULT '0' ,
@@ -780,7 +782,10 @@ CREATE TABLE t_ds_resources (
 DROP TABLE IF EXISTS t_ds_schedules;
 CREATE TABLE t_ds_schedules (
   id int NOT NULL ,
-  workflow_definition_code bigint NOT NULL ,
+  workflow_definition_code bigint DEFAULT NULL ,
+  task_definition_code bigint DEFAULT NULL ,
+  task_definition_version int DEFAULT NULL ,
+  schedule_target_type smallint NOT NULL DEFAULT 0,
   start_time timestamp NOT NULL ,
   end_time timestamp NOT NULL ,
   timezone_id varchar(40) default NULL ,
@@ -801,6 +806,7 @@ CREATE TABLE t_ds_schedules (
   PRIMARY KEY (id)
 );
 CREATE UNIQUE INDEX uniq_schedules_workflow_definition_code ON t_ds_schedules (workflow_definition_code);
+CREATE UNIQUE INDEX uniq_schedules_task_definition_code ON t_ds_schedules (task_definition_code);
 
 --
 -- Table structure for table t_ds_session

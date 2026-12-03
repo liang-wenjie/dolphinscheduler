@@ -410,6 +410,49 @@ public class ExecutorController extends BaseController {
     }
 
     /**
+     * Run a standalone task definition without creating any workflow instance.
+     *
+     * @param loginUser login user
+     * @param projectCode project code
+     * @param code task definition code
+     * @return the created command id which identifies this run
+     */
+    @Operation(summary = "runTaskDefinition", description = "RUN_TASK_DEFINITION_NOTES")
+    @Parameters({
+            @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true, schema = @Schema(implementation = long.class)),
+            @Parameter(name = "code", description = "TASK_CODE", required = true, schema = @Schema(implementation = long.class, example = "1")),
+            @Parameter(name = "version", description = "VERSION", schema = @Schema(implementation = int.class, example = "1")),
+            @Parameter(name = "workerGroup", description = "WORKER_GROUP", schema = @Schema(implementation = String.class)),
+            @Parameter(name = "tenantCode", description = "TENANT_CODE", schema = @Schema(implementation = String.class)),
+            @Parameter(name = "environmentCode", description = "ENVIRONMENT_CODE", schema = @Schema(implementation = long.class, example = "-1")),
+            @Parameter(name = "startParams", description = "START_PARAMS", schema = @Schema(implementation = String.class)),
+            @Parameter(name = "dryRun", description = "DRY_RUN", schema = @Schema(implementation = int.class, example = "0"))
+    })
+    @PostMapping(value = "/task-definition/{code}/run")
+    @ResponseStatus(HttpStatus.OK)
+    @ApiException(START_TASK_INSTANCE_ERROR)
+    @OperatorLog(auditType = AuditType.TASK_START)
+    public Result<Integer> runTaskDefinition(@Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
+                                             @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true) @PathVariable long projectCode,
+                                             @Parameter(name = "code", description = "TASK_CODE", required = true) @PathVariable long code,
+                                             @RequestParam(value = "version", required = false, defaultValue = "0") int version,
+                                             @RequestParam(value = "workerGroup", required = false) String workerGroup,
+                                             @RequestParam(value = "tenantCode", required = false) String tenantCode,
+                                             @RequestParam(value = "environmentCode", required = false) Long environmentCode,
+                                             @RequestParam(value = "startParams", required = false) String startParams,
+                                             @RequestParam(value = "dryRun", defaultValue = "0", required = false) int dryRun) {
+        Map<String, String> startParamMap = null;
+        if (startParams != null) {
+            startParamMap = JSONUtils.toMap(startParams);
+        }
+        log.info("Run standalone task definition, projectCode:{}, taskDefinitionCode:{}, taskVersion:{}.",
+                projectCode, code, version);
+        final int commandId = execService.runTaskDefinition(loginUser, projectCode, code, version,
+                workerGroup, tenantCode, environmentCode, startParamMap, dryRun);
+        return Result.success(commandId);
+    }
+
+    /**
      * do action to workflow instance: pause, stop, repeat, recover from pause, recover from stop
      *
      * @param loginUser         login user

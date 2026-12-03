@@ -55,9 +55,12 @@ import org.apache.dolphinscheduler.dao.repository.TaskDefinitionDao;
 import org.apache.dolphinscheduler.dao.repository.WorkflowDefinitionDao;
 import org.apache.dolphinscheduler.dao.repository.WorkflowInstanceDao;
 import org.apache.dolphinscheduler.dao.repository.WorkflowTaskRelationDao;
+import org.apache.dolphinscheduler.dao.utils.WorkerGroupUtils;
 import org.apache.dolphinscheduler.plugin.task.api.utils.TaskTypeUtils;
 import org.apache.dolphinscheduler.service.command.CommandService;
 import org.apache.dolphinscheduler.service.process.ProcessService;
+
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.Date;
 import java.util.HashMap;
@@ -396,5 +399,53 @@ public class ExecutorServiceImpl extends BaseServiceImpl implements ExecutorServ
                                        Map<String, String> startParams,
                                        int dryRun) {
         throw new ServiceException("Not supported");
+    }
+
+    @Override
+    public int runTaskDefinition(User loginUser,
+                                 long projectCode,
+                                 long taskDefinitionCode,
+                                 int taskDefinitionVersion,
+                                 String workerGroup,
+                                 String tenantCode,
+                                 Long environmentCode,
+                                 Map<String, String> startParams,
+                                 int dryRun) {
+        final TaskDefinition taskDefinition = taskDefinitionDao.queryByCode(taskDefinitionCode);
+        if (taskDefinition == null || taskDefinition.getProjectCode() != projectCode) {
+            throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, String.valueOf(taskDefinitionCode));
+        }
+
+        // Check the user can write to the project this task belongs to.
+        projectService.checkHasProjectWritePermissionThrowException(loginUser, projectCode);
+
+        final Command command = new Command();
+        command.setCommandType(CommandType.RUN_TASK_ONLY);
+        // A standalone task has no workflow definition; the columns are NOT NULL with a 0 default.
+        command.setWorkflowDefinitionCode(0L);
+        command.setTaskDefinitionCode(taskDefinitionCode);
+        command.setTaskDefinitionVersion(taskDefinitionVersion > 0
+                ? taskDefinitionVersion
+                : taskDefinition.getVersion());
+        command.setExecutorId(loginUser.getId());
+        command.setWorkerGroup(WorkerGroupUtils.getWorkerGroupOrDefault(
+                workerGroup, taskDefinition.getWorkerGroup()));
+        command.setTenantCode(StringUtils.isBlank(tenantCode) ? loginUser.getTenantCode() : tenantCode);
+        command.setEnvironmentCode(environmentCode == null
+                ? taskDefinition.getEnvironmentCode()
+                : environmentCode);
+        command.setCommandParam(JSONUtils.toJsonString(startParams));
+        command.setScheduleTime(new Date());
+        command.setDryRun(dryRun);
+
+        final int commandId = commandService.createCommand(command);
+        if (commandId <= 0) {
+            throw new ServiceException(Status.START_TASK_INSTANCE_ERROR);
+        }
+        log.info("Success create standalone task run command, commandId:{}, taskDefinitionCode:{}",
+                commandId, taskDefinitionCode);
+        // The task instance is created asynchronously by the master, so the command id is returned
+        // to the caller as the handle of this run.
+        return commandId;
     }
 }

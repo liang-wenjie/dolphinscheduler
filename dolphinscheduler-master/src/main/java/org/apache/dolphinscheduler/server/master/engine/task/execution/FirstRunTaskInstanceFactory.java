@@ -46,11 +46,11 @@ public class FirstRunTaskInstanceFactory extends AbstractTaskInstanceFactory<Fir
     @Override
     public TaskInstance createTaskInstance(FirstRunTaskInstanceBuilder builder) {
         final TaskDefinition taskDefinition = Preconditions.checkNotNull(builder.taskDefinition);
-        final WorkflowInstance workflowInstance = Preconditions.checkNotNull(builder.workflowInstance);
+        final TaskRuntimeContext runtimeContext = Preconditions.checkNotNull(builder.runtimeContext);
 
         TaskInstance taskInstance = new TaskInstance();
         injectMetadataFromTaskDefinition(taskInstance, taskDefinition);
-        injectMetadataFromWorkflowInstance(taskInstance, workflowInstance);
+        injectMetadataFromRuntimeContext(taskInstance, runtimeContext);
 
         taskInstance.setState(TaskExecutionStatus.SUBMITTED_SUCCESS);
         taskInstance.setFirstSubmitTime(new Date());
@@ -71,7 +71,7 @@ public class FirstRunTaskInstanceFactory extends AbstractTaskInstanceFactory<Fir
 
         private final FirstRunTaskInstanceFactory firstRunTaskInstanceFactory;
 
-        private WorkflowInstance workflowInstance;
+        private TaskRuntimeContext runtimeContext;
 
         private TaskDefinition taskDefinition;
 
@@ -80,7 +80,12 @@ public class FirstRunTaskInstanceFactory extends AbstractTaskInstanceFactory<Fir
         }
 
         public FirstRunTaskInstanceBuilder withWorkflowInstance(WorkflowInstance workflowInstance) {
-            this.workflowInstance = workflowInstance;
+            this.runtimeContext = new WorkflowTaskRuntimeContext(workflowInstance);
+            return this;
+        }
+
+        public FirstRunTaskInstanceBuilder withRuntimeContext(TaskRuntimeContext runtimeContext) {
+            this.runtimeContext = runtimeContext;
             return this;
         }
 

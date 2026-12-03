@@ -55,6 +55,17 @@ history 路由，生产 base 为 `/dolphinscheduler/ui/`，URL 中不带 `#`：
 
 ---
 
+## 2026-11-20 — 三节点生产集群升级部署（含 embed 前端）
+
+- 依据 `DEPLOY.md` 将当前 `2dev/master`（`f01c94fe`）构建发行包并升级 `bigdata01/02/03` 三节点集群。
+- 构建：`mvnw package -Pstaging`（JDK 8），包大小 1,450,640,523 字节，SHA-256 `6cb873e609e7866fe436b81181aa05f8341b5389ef49e103bdd372f50fe556dc`。
+- 流程：数据库备份 → 停服 → 分发校验 → 覆盖部署（保留配置） → schema 升级（幂等跳过） → 启动验收。
+- 升级前实测集群状态与文档有出入：服务实际由 root 启动（非 dolphinscheduler 用户），已在 `DEPLOY.md` 中修正启停方式。
+- **踩坑与修复**：
+  1. 首次上传时远端已有旧包，断点续传生成损坏混合包（大小相同、哈希不符），删除后重传并逐台校验通过；
+  2. 构建包内 alert-server 主 jar 被打成旧版（引用已删除的 `BaseHeartBeatTask`），导致 Alert 启动崩溃；用 dist stage 中的正确 jar 覆盖后恢复。详情见 `DEPLOY.md`「构建缺陷」章节。
+- 验收：三台 Master/Worker 全部 RUNNING，bigdata01 的 API/Alert RUNNING，端口 12345/5678/1234/50052/50053 正常监听，`actuator/health` 返回 `UP` 且 db 组件 `UP`；生产 UI 已包含 embed 逻辑（HTTP 200）。
+
 ## 2026-11-20 — 仓库基础整理
 
 - 合并 `2dev/feat/add-schedule-interval`（interval 定时触发功能，11 个 commit）到 `2dev/master`。

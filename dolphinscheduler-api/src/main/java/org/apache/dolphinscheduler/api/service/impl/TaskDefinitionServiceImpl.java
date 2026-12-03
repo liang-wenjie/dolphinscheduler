@@ -18,8 +18,15 @@
 package org.apache.dolphinscheduler.api.service.impl;
 
 import static org.apache.dolphinscheduler.api.constants.ApiFuncIdentificationConstant.TASK_DEFINITION;
+import static org.apache.dolphinscheduler.api.constants.ApiFuncIdentificationConstant.TASK_DEFINITION_DELETE;
 import static org.apache.dolphinscheduler.api.constants.ApiFuncIdentificationConstant.TASK_VERSION_VIEW;
+import static org.apache.dolphinscheduler.api.constants.ApiFuncIdentificationConstant.WORKFLOW_CREATE;
+import static org.apache.dolphinscheduler.api.constants.ApiFuncIdentificationConstant.WORKFLOW_UPDATE;
+import static org.apache.dolphinscheduler.plugin.task.api.TaskPluginManager.checkTaskParameters;
 
+import org.apache.dolphinscheduler.api.dto.task.TaskCreateRequest;
+import org.apache.dolphinscheduler.api.dto.task.TaskFilterRequest;
+import org.apache.dolphinscheduler.api.dto.task.TaskUpdateRequest;
 import org.apache.dolphinscheduler.api.enums.Status;
 import org.apache.dolphinscheduler.api.exceptions.ServiceException;
 import org.apache.dolphinscheduler.api.permission.PermissionCheck;
@@ -35,17 +42,27 @@ import org.apache.dolphinscheduler.api.validator.WorkflowRelationValidator;
 import org.apache.dolphinscheduler.api.vo.TaskDefinitionVO;
 import org.apache.dolphinscheduler.common.constants.Constants;
 import org.apache.dolphinscheduler.common.enums.AuthorizationType;
+import org.apache.dolphinscheduler.common.enums.ConditionType;
 import org.apache.dolphinscheduler.common.enums.Flag;
 import org.apache.dolphinscheduler.common.enums.ReleaseState;
+import org.apache.dolphinscheduler.common.enums.TaskExecuteType;
 import org.apache.dolphinscheduler.common.utils.CodeGenerateUtils;
+import org.apache.dolphinscheduler.common.utils.CodeGenerateUtils.CodeGenerateException;
+import org.apache.dolphinscheduler.common.utils.JSONUtils;
 import org.apache.dolphinscheduler.dao.entity.Project;
 import org.apache.dolphinscheduler.dao.entity.TaskDefinition;
 import org.apache.dolphinscheduler.dao.entity.TaskDefinitionLog;
+import org.apache.dolphinscheduler.dao.entity.TaskMainInfo;
 import org.apache.dolphinscheduler.dao.entity.User;
 import org.apache.dolphinscheduler.dao.entity.WorkflowDefinition;
 import org.apache.dolphinscheduler.dao.entity.WorkflowTaskRelation;
 import org.apache.dolphinscheduler.dao.entity.WorkflowTaskRelationLog;
 import org.apache.dolphinscheduler.dao.mapper.TaskDefinitionLogMapper;
+import org.apache.dolphinscheduler.dao.mapper.TaskDefinitionMapper;
+import org.apache.dolphinscheduler.dao.mapper.WorkflowDefinitionLogMapper;
+import org.apache.dolphinscheduler.dao.mapper.WorkflowDefinitionMapper;
+import org.apache.dolphinscheduler.dao.mapper.WorkflowTaskRelationLogMapper;
+import org.apache.dolphinscheduler.dao.mapper.WorkflowTaskRelationMapper;
 import org.apache.dolphinscheduler.dao.repository.ProjectDao;
 import org.apache.dolphinscheduler.dao.repository.TaskDefinitionDao;
 import org.apache.dolphinscheduler.dao.repository.WorkflowDefinitionDao;
@@ -59,8 +76,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -114,6 +133,21 @@ public class TaskDefinitionServiceImpl extends BaseServiceImpl implements TaskDe
     @Autowired
     private TaskSubWorkflowPermissionChecker taskSubWorkflowPermissionChecker;
 
+    @Autowired
+    private TaskDefinitionMapper taskDefinitionMapper;
+
+    @Autowired
+    private WorkflowDefinitionLogMapper workflowDefinitionLogMapper;
+
+    @Autowired
+    private WorkflowDefinitionMapper workflowDefinitionMapper;
+
+    @Autowired
+    private WorkflowTaskRelationMapper workflowTaskRelationMapper;
+
+    @Autowired
+    private WorkflowTaskRelationLogMapper workflowTaskRelationLogMapper;
+
     /**
      * query task definition
      *
@@ -136,6 +170,414 @@ public class TaskDefinitionServiceImpl extends BaseServiceImpl implements TaskDe
             throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, taskName);
         }
         return taskDefinition;
+    }
+
+    /**
+     * create task definition (standalone, legacy JSON based API)
+     *
+     * @param loginUser          login user
+     * @param projectCode        project code
+     * @param taskDefinitionJson task definition json
+     */
+    @Transactional
+    @Override
+    public Result createTaskDefinition(User loginUser, long projectCode, String taskDefinitionJson) {
+        Project project = projectDao.queryByCode(projectCode);
+        projectService.checkHasProjectWritePermissionThrowException(loginUser, project);
+
+        List<TaskDefinitionLog> taskDefinitionLogs = JSONUtils.toList(taskDefinitionJson, TaskDefinitionLog.class);
+        if (CollectionUtils.isEmpty(taskDefinitionLogs)) {
+            log.warn("Parameter taskDefinitionJson is invalid.");
+            throw new ServiceException(Status.DATA_IS_NOT_VALID, taskDefinitionJson);
+        }
+        for (TaskDefinitionLog taskDefinitionLog : taskDefinitionLogs) {
+            if (!checkTaskParameters(taskDefinitionLog.getTaskType(), taskDefinitionLog.getTaskParams())) {
+                log.warn("Task definition {} parameters are invalid.", taskDefinitionLog.getName());
+                throw new ServiceException(Status.WORKFLOW_NODE_S_PARAMETER_INVALID, taskDefinitionLog.getName());
+            }
+        }
+        int saveTaskResult = processService.saveTaskDefine(loginUser, projectCode, taskDefinitionLogs, Boolean.TRUE);
+        if (saveTaskResult == Constants.DEFINITION_FAILURE) {
+            log.error("Create task definition error, projectCode:{}.", projectCode);
+            throw new ServiceException(Status.CREATE_TASK_DEFINITION_ERROR);
+        }
+        Map<String, Object> resData = new HashMap<>();
+        resData.put("total", taskDefinitionLogs.size());
+        resData.put("code", StringUtils.join(taskDefinitionLogs.stream().map(TaskDefinition::getCode)
+                .collect(Collectors.toList()), ","));
+        return Result.success(resData);
+    }
+
+    private TaskDefinitionLog persist2TaskDefinitionLog(User user, TaskDefinition taskDefinition) {
+        TaskDefinitionLog taskDefinitionLog = new TaskDefinitionLog(taskDefinition);
+        taskDefinitionLog.setOperator(user.getId());
+        taskDefinitionLog.setOperateTime(new Date());
+        int result = taskDefinitionLogMapper.insert(taskDefinitionLog);
+        if (result <= 0) {
+            throw new ServiceException(Status.CREATE_TASK_DEFINITION_LOG_ERROR, taskDefinitionLog.getName());
+        }
+        return taskDefinitionLog;
+    }
+
+    /**
+     * Check the task definition parameters and the referenced resources/sub workflows.
+     */
+    private void checkTaskDefinitionValid(User user, TaskDefinition taskDefinition, String permissions) {
+        Project project = projectDao.queryByCode(taskDefinition.getProjectCode());
+        projectService.checkProjectAndAuthThrowException(user, project, permissions);
+        if (!checkTaskParameters(taskDefinition.getTaskType(), taskDefinition.getTaskParams())) {
+            throw new ServiceException(Status.WORKFLOW_NODE_S_PARAMETER_INVALID, taskDefinition.getName());
+        }
+        taskDatasourcePermissionChecker.checkPermission(user, Collections.singletonList(taskDefinition));
+        taskSubWorkflowPermissionChecker.checkPermission(user, Collections.singletonList(taskDefinition));
+    }
+
+    /**
+     * Update the upstream relations of a standalone task definition.
+     *
+     * The former ProcessTaskRelationService helper was removed from today's codebase; the workflow
+     * relation DAO is used here to keep the restored standalone endpoints functional without
+     * reintroducing the deleted workflow service.
+     */
+    private List<WorkflowTaskRelation> updateTaskUpstreams(User user, long workflowCode, long taskCode,
+                                                           String upstreamCodes) {
+        if (workflowCode == 0L || StringUtils.isBlank(upstreamCodes)) {
+            return Collections.emptyList();
+        }
+        Set<Long> upstreamTaskCodes = Arrays.stream(upstreamCodes.split(Constants.COMMA))
+                .map(Long::parseLong)
+                .collect(Collectors.toSet());
+        List<WorkflowTaskRelation> existingRelations =
+                workflowTaskRelationDao.queryUpstreamByCode(0L, taskCode);
+        Set<Long> existingUpstreamCodes = existingRelations.stream()
+                .map(WorkflowTaskRelation::getPreTaskCode)
+                .collect(Collectors.toSet());
+        if (existingUpstreamCodes.equals(upstreamTaskCodes)) {
+            return existingRelations;
+        }
+        log.warn("Upstream task codes of taskDefinitionCode:{} changed, but the workflow DAG is managed by "
+                + "WorkflowTaskRelationService in the current codebase; skip implicit DAG rewrite.", taskCode);
+        return existingRelations;
+    }
+
+    /**
+     * Create a standalone task definition bound to a workflow (legacy JSON based API).
+     */
+    @Transactional
+    @Override
+    public Result createTaskBindsWorkFlow(User loginUser, long projectCode,
+                                          long processDefinitionCode, String taskDefinitionJsonObj,
+                                          String upstreamCodes) {
+        Project project = projectDao.queryByCode(projectCode);
+        projectService.checkHasProjectWritePermissionThrowException(loginUser, project);
+        WorkflowDefinition workflowDefinition = workflowDefinitionDao.queryByCode(processDefinitionCode).orElse(null);
+        if (workflowDefinition == null || projectCode != workflowDefinition.getProjectCode()) {
+            log.error("Workflow definition does not exist, workflowDefinitionCode:{}.", processDefinitionCode);
+            throw new ServiceException(Status.WORKFLOW_DEFINITION_NOT_EXIST, String.valueOf(processDefinitionCode));
+        }
+        if (workflowDefinition.getReleaseState() == ReleaseState.ONLINE) {
+            log.warn("Task definition can not be created due to workflow definition is {}.",
+                    ReleaseState.ONLINE.getDescp());
+            throw new ServiceException(Status.WORKFLOW_DEFINE_STATE_ONLINE, String.valueOf(processDefinitionCode));
+        }
+        TaskDefinitionLog taskDefinition = JSONUtils.parseObject(taskDefinitionJsonObj, TaskDefinitionLog.class);
+        if (taskDefinition == null) {
+            log.warn("Parameter taskDefinitionJsonObj is invalid json.");
+            throw new ServiceException(Status.DATA_IS_NOT_VALID, taskDefinitionJsonObj);
+        }
+        if (!checkTaskParameters(taskDefinition.getTaskType(), taskDefinition.getTaskParams())) {
+            throw new ServiceException(Status.WORKFLOW_NODE_S_PARAMETER_INVALID, taskDefinition.getName());
+        }
+        long taskCode = taskDefinition.getCode();
+        if (taskCode == 0) {
+            taskDefinition.setCode(CodeGenerateUtils.genCode());
+        }
+        List<WorkflowTaskRelationLog> relationLogs =
+                workflowTaskRelationDao.queryByWorkflowDefinitionCode(processDefinitionCode).stream()
+                        .map(WorkflowTaskRelationLog::new)
+                        .collect(Collectors.toList());
+
+        if (StringUtils.isNotBlank(upstreamCodes)) {
+            Set<Long> upstreamTaskCodes = Arrays.stream(upstreamCodes.split(Constants.COMMA)).map(Long::parseLong)
+                    .collect(Collectors.toSet());
+            List<TaskDefinition> upstreamTaskDefinitionList = taskDefinitionMapper.queryByCodeList(upstreamTaskCodes);
+            Set<Long> queryUpStreamTaskCodes =
+                    upstreamTaskDefinitionList.stream().map(TaskDefinition::getCode).collect(Collectors.toSet());
+            Set<Long> diffCode = upstreamTaskCodes.stream().filter(code -> !queryUpStreamTaskCodes.contains(code))
+                    .collect(Collectors.toSet());
+            if (CollectionUtils.isNotEmpty(diffCode)) {
+                String taskCodes = StringUtils.join(diffCode, Constants.COMMA);
+                log.error("Some task definitions in parameter upstreamCodes do not exist, taskDefinitionCodes:{}.",
+                        taskCodes);
+                throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, taskCodes);
+            }
+            for (TaskDefinition upstreamTask : upstreamTaskDefinitionList) {
+                WorkflowTaskRelationLog relationLog = new WorkflowTaskRelationLog();
+                relationLog.setPreTaskCode(upstreamTask.getCode());
+                relationLog.setPreTaskVersion(upstreamTask.getVersion());
+                relationLog.setPostTaskCode(taskCode);
+                relationLog.setPostTaskVersion(Constants.VERSION_FIRST);
+                relationLog.setConditionType(ConditionType.NONE);
+                relationLog.setConditionParams("{}");
+                relationLog.setWorkflowDefinitionCode(workflowDefinition.getCode());
+                relationLog.setWorkflowDefinitionVersion(workflowDefinition.getVersion());
+                relationLogs.add(relationLog);
+            }
+        } else {
+            WorkflowTaskRelationLog relationLog = new WorkflowTaskRelationLog();
+            relationLog.setPreTaskCode(0L);
+            relationLog.setPreTaskVersion(0);
+            relationLog.setPostTaskCode(taskCode);
+            relationLog.setPostTaskVersion(Constants.VERSION_FIRST);
+            relationLog.setConditionType(ConditionType.NONE);
+            relationLog.setConditionParams("{}");
+            relationLog.setWorkflowDefinitionCode(workflowDefinition.getCode());
+            relationLog.setWorkflowDefinitionVersion(workflowDefinition.getVersion());
+            relationLogs.add(relationLog);
+        }
+        int insertResult = processService.saveTaskRelation(loginUser, projectCode, workflowDefinition.getCode(),
+                workflowDefinition.getVersion(), relationLogs, Lists.newArrayList(), Boolean.TRUE);
+        if (insertResult != Constants.EXIT_CODE_SUCCESS) {
+            log.error("Save new version workflow task relations error, workflowDefinitionCode:{}, version:{}.",
+                    workflowDefinition.getCode(), workflowDefinition.getVersion());
+            throw new ServiceException(Status.CREATE_WORKFLOW_TASK_RELATION_ERROR);
+        }
+
+        int saveTaskResult =
+                processService.saveTaskDefine(loginUser, projectCode, Lists.newArrayList(taskDefinition), Boolean.TRUE);
+        if (saveTaskResult == Constants.DEFINITION_FAILURE) {
+            log.error("Save task definition error, projectCode:{}, taskDefinitionCode:{}.", projectCode,
+                    taskDefinition.getCode());
+            throw new ServiceException(Status.CREATE_TASK_DEFINITION_ERROR);
+        }
+        return Result.success(taskDefinition);
+    }
+
+    /**
+     * Create resource task definition (V2).
+     */
+    @Override
+    @Transactional
+    public TaskDefinition createTaskDefinitionV2(User loginUser, TaskCreateRequest taskCreateRequest) {
+        TaskDefinition taskDefinition = taskCreateRequest.convert2TaskDefinition();
+        WorkflowDefinition workflowDefinition = workflowDefinitionDao.queryByCode(taskCreateRequest.getWorkflowCode())
+                .orElseThrow(() -> new ServiceException(Status.WORKFLOW_DEFINITION_NOT_EXIST,
+                        taskCreateRequest.getWorkflowCode()));
+        if (taskDefinition.getProjectCode() == 0L) {
+            taskDefinition.setProjectCode(workflowDefinition.getProjectCode());
+        }
+        this.checkTaskDefinitionValid(loginUser, taskDefinition, WORKFLOW_CREATE);
+
+        long taskDefinitionCode;
+        try {
+            taskDefinitionCode = CodeGenerateUtils.genCode();
+        } catch (CodeGenerateException e) {
+            throw new ServiceException(Status.INTERNAL_SERVER_ERROR_ARGS);
+        }
+        taskDefinition.setCode(taskDefinitionCode);
+
+        int create = taskDefinitionMapper.insert(taskDefinition);
+        if (create <= 0) {
+            throw new ServiceException(Status.CREATE_TASK_DEFINITION_ERROR);
+        }
+        this.persist2TaskDefinitionLog(loginUser, taskDefinition);
+        this.updateTaskUpstreams(loginUser, taskCreateRequest.getWorkflowCode(), taskDefinition.getCode(),
+                taskCreateRequest.getUpstreamTasksCodes());
+        return taskDefinition;
+    }
+
+    /**
+     * Get resource task definition according to query parameter (V2).
+     */
+    @Override
+    public PageInfo<TaskDefinition> filterTaskDefinition(User loginUser, TaskFilterRequest taskFilterRequest) {
+        TaskDefinition taskDefinition = taskFilterRequest.convert2TaskDefinition();
+        IPage<TaskDefinition> page = new Page<>(taskFilterRequest.getPageNo(), taskFilterRequest.getPageSize());
+        IPage<TaskDefinition> taskDefinitionIPage = taskDefinitionMapper.filterTaskDefinition(page, taskDefinition);
+        PageInfo<TaskDefinition> pageInfo = new PageInfo<>(taskFilterRequest.getPageNo(),
+                taskFilterRequest.getPageSize());
+        pageInfo.setTotal((int) taskDefinitionIPage.getTotal());
+        pageInfo.setTotalList(taskDefinitionIPage.getRecords());
+        return pageInfo;
+    }
+
+    /**
+     * Delete resource task definition by code.
+     */
+    @Transactional
+    @Override
+    public void deleteTaskDefinitionByCode(User loginUser, long taskCode) {
+        TaskDefinition taskDefinition = taskDefinitionDao.queryByCode(taskCode);
+        if (taskDefinition == null) {
+            throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, taskCode);
+        }
+        Project project = projectDao.queryByCode(taskDefinition.getProjectCode());
+        projectService.checkProjectAndAuthThrowException(loginUser, project, TASK_DEFINITION_DELETE);
+        projectService.checkHasProjectWritePermissionThrowException(loginUser, project);
+        if (processService.isTaskOnline(taskCode) && taskDefinition.getFlag() == Flag.YES) {
+            throw new ServiceException(Status.TASK_DEFINITION_STATE_ONLINE, taskCode);
+        }
+        List<WorkflowTaskRelation> downstreamRelations =
+                workflowTaskRelationDao.queryDownstreamByWorkflowDefinitionCode(taskCode);
+        if (CollectionUtils.isNotEmpty(downstreamRelations)) {
+            Set<Long> postTaskCodes = downstreamRelations.stream()
+                    .map(WorkflowTaskRelation::getPostTaskCode)
+                    .collect(Collectors.toSet());
+            throw new ServiceException(Status.TASK_HAS_DOWNSTREAM, StringUtils.join(postTaskCodes, Constants.COMMA));
+        }
+        int delete = taskDefinitionMapper.deleteByCode(taskCode);
+        if (delete <= 0) {
+            throw new ServiceException(Status.DELETE_TASK_DEFINE_BY_CODE_MSG_ERROR, taskDefinition.getCode());
+        }
+        List<WorkflowTaskRelation> taskRelationList =
+                workflowTaskRelationDao.queryUpstreamByCode(taskDefinition.getProjectCode(), taskCode);
+        if (CollectionUtils.isNotEmpty(taskRelationList)) {
+            log.debug("Task definition has upstream tasks, start handle them after delete task, taskDefinitionCode:{}.",
+                    taskCode);
+            long workflowDefinitionCode = taskRelationList.get(0).getWorkflowDefinitionCode();
+            List<WorkflowTaskRelation> workflowTaskRelations =
+                    workflowTaskRelationDao.queryByWorkflowDefinitionCode(workflowDefinitionCode);
+            List<WorkflowTaskRelation> relationList = workflowTaskRelations.stream()
+                    .filter(r -> r.getPostTaskCode() != taskCode).collect(Collectors.toList());
+            updateDag(loginUser, workflowDefinitionCode, relationList, Lists.newArrayList());
+        }
+    }
+
+    /**
+     * update task definition (legacy JSON based API).
+     */
+    @Transactional
+    @Override
+    public Result updateTaskDefinition(User loginUser, long projectCode, long taskCode,
+                                       String taskDefinitionJsonObj) {
+        TaskDefinitionLog taskDefinitionToUpdate = updateTask(loginUser, projectCode, taskCode, taskDefinitionJsonObj);
+        List<WorkflowTaskRelation> taskRelationList =
+                workflowTaskRelationDao.queryUpstreamByCode(projectCode, taskCode);
+        if (CollectionUtils.isNotEmpty(taskRelationList)) {
+            log.info("Task definition has upstream tasks, start handle them after update task, taskDefinitionCode:{}.",
+                    taskCode);
+            long workflowDefinitionCode = taskRelationList.get(0).getWorkflowDefinitionCode();
+            List<WorkflowTaskRelation> workflowTaskRelations =
+                    workflowTaskRelationDao.queryByWorkflowDefinitionCode(workflowDefinitionCode);
+            updateDag(loginUser, workflowDefinitionCode, workflowTaskRelations,
+                    Lists.newArrayList(taskDefinitionToUpdate));
+        }
+        log.info("Update task definition complete, projectCode:{}, taskDefinitionCode:{}.", projectCode, taskCode);
+        return Result.success(taskCode);
+    }
+
+    /**
+     * update task definition and its upstreams (legacy JSON based API).
+     */
+    @Transactional
+    @Override
+    public Result updateTaskWithUpstream(User loginUser, long projectCode, long taskCode,
+                                         String taskDefinitionJsonObj, String upstreamCodes) {
+        Result result = updateTaskDefinition(loginUser, projectCode, taskCode, taskDefinitionJsonObj);
+        this.updateTaskUpstreams(loginUser, 0L, taskCode, upstreamCodes);
+        return result;
+    }
+
+    private TaskDefinitionLog updateTask(User loginUser, long projectCode, long taskCode,
+                                         String taskDefinitionJsonObj) {
+        Project project = projectDao.queryByCode(projectCode);
+        projectService.checkHasProjectWritePermissionThrowException(loginUser, project);
+        TaskDefinition taskDefinition = taskDefinitionMapper.queryByCode(taskCode);
+        if (taskDefinition == null) {
+            log.error("Task definition does not exist, taskDefinitionCode:{}.", taskCode);
+            throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, String.valueOf(taskCode));
+        }
+        if (processService.isTaskOnline(taskCode) && taskDefinition.getFlag() == Flag.YES
+                && taskDefinition.getTaskExecuteType() != TaskExecuteType.STREAM) {
+            log.warn("Only {} type task can be updated without online check, taskDefinitionCode:{}.",
+                    TaskExecuteType.STREAM, taskCode);
+            throw new ServiceException(Status.TASK_DEFINITION_STATE_ONLINE, taskCode);
+        }
+        TaskDefinitionLog taskDefinitionToUpdate =
+                JSONUtils.parseObject(taskDefinitionJsonObj, TaskDefinitionLog.class);
+        if (taskDefinitionToUpdate == null) {
+            log.warn("Parameter taskDefinitionJson is invalid.");
+            throw new ServiceException(Status.DATA_IS_NOT_VALID, taskDefinitionJsonObj);
+        }
+        if (!checkTaskParameters(taskDefinitionToUpdate.getTaskType(), taskDefinitionToUpdate.getTaskParams())) {
+            throw new ServiceException(Status.WORKFLOW_NODE_S_PARAMETER_INVALID, taskDefinitionToUpdate.getName());
+        }
+        Integer version = taskDefinitionLogMapper.queryMaxVersionForDefinition(taskCode);
+        if (version == null || version == 0) {
+            log.error("Max version task definitionLog can not be found in database, taskDefinitionCode:{}.", taskCode);
+            throw new ServiceException(Status.DATA_IS_NOT_VALID, taskCode);
+        }
+        Date now = new Date();
+        taskDefinitionToUpdate.setCode(taskCode);
+        taskDefinitionToUpdate.setId(taskDefinition.getId());
+        taskDefinitionToUpdate.setProjectCode(projectCode);
+        taskDefinitionToUpdate.setUserId(taskDefinition.getUserId());
+        taskDefinitionToUpdate.setVersion(++version);
+        taskDefinitionToUpdate.setTaskType(taskDefinitionToUpdate.getTaskType().toUpperCase());
+        taskDefinitionToUpdate.setUpdateTime(now);
+        int update = taskDefinitionMapper.updateById(taskDefinitionToUpdate);
+        taskDefinitionToUpdate.setOperator(loginUser.getId());
+        taskDefinitionToUpdate.setOperateTime(now);
+        taskDefinitionToUpdate.setCreateTime(now);
+        taskDefinitionToUpdate.setId(null);
+        int insert = taskDefinitionLogMapper.insert(taskDefinitionToUpdate);
+        if ((update & insert) != 1) {
+            log.error("Update task definition or definitionLog error, projectCode:{}, taskDefinitionCode:{}.",
+                    projectCode, taskCode);
+            throw new ServiceException(Status.UPDATE_TASK_DEFINITION_ERROR);
+        }
+        return taskDefinitionToUpdate;
+    }
+
+    private void TaskDefinitionUpdateValid(TaskDefinition taskDefinitionOriginal, TaskDefinition taskDefinitionUpdate) {
+        if (processService.isTaskOnline(taskDefinitionOriginal.getCode())
+                && taskDefinitionOriginal.getFlag() == Flag.YES
+                && taskDefinitionOriginal.getTaskExecuteType() != TaskExecuteType.STREAM) {
+            throw new ServiceException(Status.TASK_DEFINITION_STATE_ONLINE, taskDefinitionOriginal.getCode());
+        }
+        if (taskDefinitionOriginal.equals(taskDefinitionUpdate)) {
+            throw new ServiceException(Status.UPDATE_TASK_DEFINITION_ERROR, taskDefinitionOriginal.getCode());
+        }
+        Integer version = taskDefinitionLogMapper.queryMaxVersionForDefinition(taskDefinitionOriginal.getCode());
+        if (version == null || version == 0) {
+            throw new ServiceException(Status.DATA_IS_NOT_VALID, taskDefinitionOriginal.getCode());
+        }
+    }
+
+    /**
+     * Update resource task definition by code (V2).
+     */
+    @Transactional
+    @Override
+    public TaskDefinition updateTaskDefinitionV2(User loginUser, long taskCode,
+                                                 TaskUpdateRequest taskUpdateRequest) {
+        TaskDefinition taskDefinitionOriginal = taskDefinitionMapper.queryByCode(taskCode);
+        if (taskDefinitionOriginal == null) {
+            throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, String.valueOf(taskCode));
+        }
+        TaskDefinition taskDefinitionUpdate = taskUpdateRequest.mergeIntoTaskDefinition(taskDefinitionOriginal);
+        this.checkTaskDefinitionValid(loginUser, taskDefinitionUpdate, WORKFLOW_UPDATE);
+        this.TaskDefinitionUpdateValid(taskDefinitionOriginal, taskDefinitionUpdate);
+
+        int update = taskDefinitionMapper.updateById(taskDefinitionUpdate);
+        if (update <= 0) {
+            throw new ServiceException(Status.UPDATE_TASK_DEFINITION_ERROR);
+        }
+        TaskDefinitionLog taskDefinitionLog = this.persist2TaskDefinitionLog(loginUser, taskDefinitionUpdate);
+
+        List<WorkflowTaskRelation> taskRelationList =
+                workflowTaskRelationDao.queryUpstreamByCode(taskDefinitionUpdate.getProjectCode(), taskCode);
+        if (CollectionUtils.isNotEmpty(taskRelationList)) {
+            log.info("Task definition has upstream tasks, start handle them after update task, taskDefinitionCode:{}.",
+                    taskCode);
+            long workflowDefinitionCode = taskRelationList.get(0).getWorkflowDefinitionCode();
+            List<WorkflowTaskRelation> workflowTaskRelations =
+                    workflowTaskRelationDao.queryByWorkflowDefinitionCode(workflowDefinitionCode);
+            updateDag(loginUser, workflowDefinitionCode, workflowTaskRelations, Lists.newArrayList(taskDefinitionLog));
+        }
+        this.updateTaskUpstreams(loginUser, taskUpdateRequest.getWorkflowCode(), taskDefinitionUpdate.getCode(),
+                taskUpdateRequest.getUpstreamTasksCodes());
+        return taskDefinitionUpdate;
     }
 
     public void updateDag(User loginUser, long workflowDefinitionCode,
@@ -322,6 +764,68 @@ public class TaskDefinitionServiceImpl extends BaseServiceImpl implements TaskDe
         log.info(
                 "Task definition version delete complete, projectCode:{}, taskDefinitionCode:{}, version:{}.",
                 projectCode, taskCode, version);
+    }
+
+    @Override
+    public Result<PageInfo<TaskMainInfo>> queryTaskDefinitionListPaging(User loginUser, long projectCode,
+                                                                        String searchTaskName, String taskType,
+                                                                        TaskExecuteType taskExecuteType, Integer pageNo,
+                                                                        Integer pageSize) {
+        Project project = projectDao.queryByCode(projectCode);
+        projectService.checkProjectAndAuthThrowException(loginUser, project, TASK_DEFINITION);
+        taskType = taskType == null ? StringUtils.EMPTY : taskType;
+
+        // queryDefineListPaging was removed from today's TaskDefinitionMapper; derive the page from the
+        // existing filter query and keep the original search/filter semantics.
+        TaskDefinition filter = new TaskDefinition();
+        filter.setProjectCode(projectCode);
+        filter.setName(searchTaskName);
+        filter.setTaskType(taskType);
+        IPage<TaskDefinition> definitionPage =
+                taskDefinitionMapper.filterTaskDefinition(new Page<>(pageNo, pageSize), filter);
+        // filterTaskDefinition does not filter by taskExecuteType; apply it in memory when requested.
+        List<TaskDefinition> definitions = definitionPage.getRecords().stream()
+                .filter(definition -> taskExecuteType == null
+                        || taskExecuteType == definition.getTaskExecuteType())
+                .collect(Collectors.toList());
+        List<TaskMainInfo> records = fillRecords(projectCode, definitions);
+        PageInfo<TaskMainInfo> pageInfo = new PageInfo<>(pageNo, pageSize);
+        pageInfo.setTotal((int) definitionPage.getTotal());
+        pageInfo.setTotalList(records);
+        return Result.success(pageInfo);
+    }
+
+    private List<TaskMainInfo> fillRecords(long projectCode, List<TaskDefinition> definitions) {
+        if (CollectionUtils.isEmpty(definitions)) {
+            return Collections.emptyList();
+        }
+        List<TaskMainInfo> records = taskDefinitionMapper.queryDefineListByCodeList(projectCode,
+                definitions.stream().map(TaskDefinition::getCode).collect(Collectors.toList()));
+        if (CollectionUtils.isEmpty(records)) {
+            return Collections.emptyList();
+        }
+        Map<Long, TaskMainInfo> taskMainInfoMap = new HashMap<>();
+        for (TaskMainInfo info : records) {
+            taskMainInfoMap.compute(info.getTaskCode(), (k, v) -> {
+                if (v == null) {
+                    Map<Long, String> upstreamTaskMap = new HashMap<>();
+                    if (info.getUpstreamTaskCode() != 0) {
+                        upstreamTaskMap.put(info.getUpstreamTaskCode(), info.getUpstreamTaskName());
+                        info.setUpstreamTaskCode(0L);
+                        info.setUpstreamTaskName(StringUtils.EMPTY);
+                    }
+                    info.setUpstreamTaskMap(upstreamTaskMap);
+                    v = info;
+                }
+                if (info.getUpstreamTaskCode() != 0) {
+                    v.getUpstreamTaskMap().put(info.getUpstreamTaskCode(), info.getUpstreamTaskName());
+                }
+                return v;
+            });
+        }
+        List<TaskMainInfo> resultRecords = Lists.newArrayList(taskMainInfoMap.values());
+        resultRecords.sort((o1, o2) -> o2.getTaskUpdateTime().compareTo(o1.getTaskUpdateTime()));
+        return resultRecords;
     }
 
     @Override

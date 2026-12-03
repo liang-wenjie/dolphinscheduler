@@ -34,6 +34,7 @@ import org.apache.dolphinscheduler.api.permission.TaskDatasourcePermissionChecke
 import org.apache.dolphinscheduler.api.permission.TaskSubWorkflowPermissionChecker;
 import org.apache.dolphinscheduler.api.service.impl.ProjectServiceImpl;
 import org.apache.dolphinscheduler.api.service.impl.TaskDefinitionServiceImpl;
+import org.apache.dolphinscheduler.api.utils.Result;
 import org.apache.dolphinscheduler.api.validator.TaskProjectValidator;
 import org.apache.dolphinscheduler.api.validator.WorkflowRelationValidator;
 import org.apache.dolphinscheduler.common.constants.Constants;
@@ -59,6 +60,7 @@ import org.apache.dolphinscheduler.dao.repository.ProjectDao;
 import org.apache.dolphinscheduler.dao.repository.TaskDefinitionDao;
 import org.apache.dolphinscheduler.dao.repository.WorkflowDefinitionDao;
 import org.apache.dolphinscheduler.dao.repository.WorkflowTaskRelationDao;
+import org.apache.dolphinscheduler.plugin.task.api.TaskPluginManager;
 import org.apache.dolphinscheduler.service.process.ProcessService;
 import org.apache.dolphinscheduler.service.process.ProcessServiceImpl;
 
@@ -73,6 +75,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -157,6 +160,26 @@ public class TaskDefinitionServiceImplTest {
     }
 
     @Test
+    public void createTaskDefinition() {
+        Project project = getProject();
+        when(projectDao.queryByCode(PROJECT_CODE)).thenReturn(project);
+        Mockito.doNothing().when(projectService).checkHasProjectWritePermissionThrowException(user, project);
+        when(processService.saveTaskDefine(eq(user), eq(PROJECT_CODE), anyList(), eq(Boolean.TRUE)))
+                .thenReturn(Constants.EXIT_CODE_SUCCESS);
+
+        String taskDefinitionJson =
+                "[{\"name\":\"detail_up\",\"description\":\"\",\"taskType\":\"SHELL\",\"taskParams\":"
+                        + "\"{\\\"resourceList\\\":[],\\\"localParams\\\":[],\\\"rawScript\\\":\\\"echo 1\\\","
+                        + "\\\"conditionResult\\\":{\\\"successNode\\\":[\\\"\\\"],\\\"failedNode\\\":[\\\"\\\"]},"
+                        + "\\\"dependence\\\":{}}\",\"flag\":0}]";
+        try (MockedStatic<TaskPluginManager> mocked = Mockito.mockStatic(TaskPluginManager.class)) {
+            mocked.when(() -> TaskPluginManager.checkTaskParameters(Mockito.any(), Mockito.any())).thenReturn(true);
+            Result createResult = taskDefinitionService.createTaskDefinition(user, PROJECT_CODE, taskDefinitionJson);
+            assertEquals(Status.SUCCESS.getCode(), createResult.getCode());
+        }
+    }
+
+    @Test
     public void queryTaskDefinitionByName() {
         String taskName = "task";
         Project project = getProject();
@@ -171,6 +194,21 @@ public class TaskDefinitionServiceImplTest {
                 .queryTaskDefinitionByName(user, PROJECT_CODE, PROCESS_DEFINITION_CODE, taskName);
 
         Assertions.assertNotNull(taskDefinition);
+    }
+
+    @Test
+    public void deleteTaskDefinitionByCode() {
+        Project project = getProject();
+        when(projectDao.queryByCode(PROJECT_CODE)).thenReturn(project);
+        TaskDefinition taskDefinition = getTaskDefinition();
+        when(taskDefinitionDao.queryByCode(TASK_CODE)).thenReturn(taskDefinition);
+        Mockito.doNothing().when(projectService).checkHasProjectWritePermissionThrowException(user, project);
+        when(workflowTaskRelationDao.queryDownstreamByWorkflowDefinitionCode(TASK_CODE))
+                .thenReturn(new ArrayList<>());
+        when(taskDefinitionMapper.deleteByCode(TASK_CODE)).thenReturn(1);
+        when(workflowTaskRelationDao.queryUpstreamByCode(PROJECT_CODE, TASK_CODE))
+                .thenReturn(new ArrayList<>());
+        Assertions.assertDoesNotThrow(() -> taskDefinitionService.deleteTaskDefinitionByCode(user, TASK_CODE));
     }
 
     @Test

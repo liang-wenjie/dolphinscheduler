@@ -15,32 +15,26 @@
  * limitations under the License.
  */
 
-import { useTaskType, useWorkflowName } from '.'
+import { useTaskType } from '.'
 import type { IJsonItem, ITaskData } from '../types'
 
+/**
+ * Form fields for standalone task definitions.
+ *
+ * <p>Standalone tasks are decoupled from workflows, so no workflow selection field is shown
+ * here (the legacy useWorkflowName field has been removed).
+ */
 export const useTaskDefinition = ({
-  projectCode,
   from = 0,
   readonly,
-  data,
   model
 }: {
-  projectCode: number
+  projectCode?: number
   from?: number
   readonly?: boolean
   data?: ITaskData
   model: { [field: string]: any }
 }): IJsonItem[] => {
   if (from === 0) return []
-  return [
-    useTaskType(model, readonly),
-    useWorkflowName({
-      model,
-      projectCode,
-      isCreate: !data?.id,
-      from,
-      workflowName: data?.workflowDefinitionName,
-      taskCode: data?.code
-    })
-  ]
+  return [useTaskType(model, readonly)]
 }

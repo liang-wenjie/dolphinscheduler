@@ -203,6 +203,17 @@ export default {
       }
     },
     {
+      path: '/projects/:projectCode/task/timing',
+      name: 'task-timing',
+      component: components['projects-task-timing'],
+      meta: {
+        title: '任务定时',
+        activeMenu: 'projects',
+        showSide: true,
+        auth: []
+      }
+    },
+    {
       path: '/projects/:projectCode/task/instances',
       name: 'task-instance',
       component: components['projects-task-instance'],

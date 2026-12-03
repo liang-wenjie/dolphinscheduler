@@ -159,6 +159,11 @@ export function useDataList() {
                 payload: { projectName: projectName }
               },
               {
+                label: t('menu.task_timing'),
+                key: `/projects/${projectCode}/task/timing`,
+                payload: { projectName: projectName }
+              },
+              {
                 label: t('menu.task_instance'),
                 key: `/projects/${projectCode}/task/instances`,
                 payload: { projectName: projectName }

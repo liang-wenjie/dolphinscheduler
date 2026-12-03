@@ -33,6 +33,7 @@ export default {
   task: 'Task',
   task_instance: 'Task Instance',
   task_definition: 'Task Definition',
+  task_timing: 'Task Timing',
   file_manage: 'File Manage',
   resource_manage: 'Resource Manage',
   function_manage: 'Function Manage',

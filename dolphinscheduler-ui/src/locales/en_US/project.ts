@@ -273,6 +273,7 @@ export default {
     run_standalone: 'Run Test',
     run_standalone_tip: 'Run this task standalone, without a workflow',
     run_success: 'Run submitted',
+    task_timing: 'Task Timing',
     operating_environment: 'Operating Environment',
     cancel_full_screen: 'Cancel full screen',
     enter_full_screen: 'Enter full screen',

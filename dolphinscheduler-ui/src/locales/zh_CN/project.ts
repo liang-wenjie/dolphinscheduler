@@ -268,6 +268,7 @@ export default {
     run_standalone: '运行测试',
     run_standalone_tip: '独立运行该任务，无需工作流',
     run_success: '已提交运行',
+    task_timing: '任务定时',
     operating_environment: '运行环境',
     cancel_full_screen: '取消全屏',
     enter_full_screen: '全屏',

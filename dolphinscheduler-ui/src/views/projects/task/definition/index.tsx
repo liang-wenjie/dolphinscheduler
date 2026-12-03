@@ -34,7 +34,7 @@ const TaskDefinition = defineComponent({
         <NTabPane name='Stream' tab={t('project.task.stream_task')}>
           <StreamTaskDefinition />
         </NTabPane>
-        <NTabPane name='Timing' tab={t('project.workflow.workflow_timing')}>
+        <NTabPane name='Timing' tab={t('project.task.task_timing')}>
           <TaskTimingList />
         </NTabPane>
       </NTabs>

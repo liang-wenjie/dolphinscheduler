@@ -54,8 +54,13 @@ dolphinscheduler-api/logs
 __pycache__
 ds_schema_check_test
 
+# Standalone server build output & runtime logs
+dolphinscheduler-standalone-server/ui/
+dolphinscheduler-standalone-server/logs/
+
 # Agent
 docs/superpowers/
 .claude/worktrees
+.workbuddy/
 CLAUDE.local.md
 AGENT.local.md

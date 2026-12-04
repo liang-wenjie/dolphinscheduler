@@ -84,6 +84,7 @@ public class JdbcRegistryAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "registry.hikari-config", name = "jdbc-url")
     public DataSource jdbcRegistryDataSource(JdbcRegistryProperties jdbcRegistryProperties) {
         return new HikariDataSource(jdbcRegistryProperties.getHikariConfig());
     }
@@ -106,6 +107,7 @@ public class JdbcRegistryAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "registry.hikari-config", name = "jdbc-url")
     public SqlSessionFactory jdbcRegistrySqlSessionFactory(DataSource jdbcRegistryDataSource) throws Exception {
         MybatisSqlSessionFactoryBean sqlSessionFactoryBean = new MybatisSqlSessionFactoryBean();
         sqlSessionFactoryBean.setDataSource(jdbcRegistryDataSource);
@@ -114,6 +116,7 @@ public class JdbcRegistryAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "registry.hikari-config", name = "jdbc-url")
     public SqlSessionTemplate jdbcRegistrySqlSessionTemplate(SqlSessionFactory jdbcRegistrySqlSessionFactory) {
         return new SqlSessionTemplate(jdbcRegistrySqlSessionFactory);
     }

@@ -70,6 +70,7 @@ const TaskTimingList = defineComponent({
     const columns = [
       { title: '#', key: 'index', render: (_: any, i: number) => i + 1, width: 60 },
       { title: t('project.task.task_name'), key: 'taskDefinitionName', minWidth: 160 },
+      { title: t('project.task.task_type'), key: 'taskDefinitionType', width: 120 },
       { title: t('project.workflow.crontab'), key: 'crontab', minWidth: 140 },
       { title: t('project.workflow.schedule_start_time'), key: 'startTime', minWidth: 160 },
       { title: t('project.workflow.schedule_end_time'), key: 'endTime', minWidth: 160 },
@@ -128,7 +129,7 @@ const TaskTimingList = defineComponent({
   },
   render() {
     return (
-      <Card title={this.t('project.workflow.workflow_timing')}>
+      <Card title={this.t('project.task.task_timing')}>
         <NDataTable
           loading={this.loading}
           columns={this.columns as any}

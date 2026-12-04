@@ -105,7 +105,7 @@ const TaskTimingList = defineComponent({
       page.value = 1
     }
 
-    const loadTaskOptions = async () => {
+    const loadTaskOptions = async (keepTaskCode?: number) => {
       taskOptionsLoading.value = true
       try {
         const res = await queryTaskDefinitionListPaging(
@@ -115,7 +115,8 @@ const TaskTimingList = defineComponent({
         const scheduled = new Set(rows.value.map((row: any) => row.taskDefinitionCode))
         tasks.value = (res?.totalList || []).map((item: any) => ({
           ...item,
-          __scheduled: scheduled.has(item.code)
+          __scheduled:
+            scheduled.has(item.code) && item.code !== keepTaskCode
         }))
       } finally {
         taskOptionsLoading.value = false
@@ -128,8 +129,9 @@ const TaskTimingList = defineComponent({
       showModal.value = true
     }
 
-    const openEdit = (row: any) => {
+    const openEdit = async (row: any) => {
       modalRow.value = { ...row }
+      await loadTaskOptions(row.taskDefinitionCode)
       showModal.value = true
     }
 

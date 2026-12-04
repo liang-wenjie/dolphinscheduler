@@ -197,14 +197,19 @@ const TaskScheduleModal = defineComponent({
       if (saving.value || !validate()) return
       saving.value = true
       try {
+        const selected = props.tasks.find(
+          (item) => item.code === form.value.taskCode
+        )
         if (isEdit()) {
-          await updateTaskSchedule(projectCode, props.row.id, params())
+          await updateTaskSchedule(projectCode, props.row.id, {
+            ...params(),
+            taskDefinitionCode: form.value.taskCode as number,
+            taskDefinitionVersion: selected?.version
+          })
         } else {
           await createTaskSchedule(projectCode, form.value.taskCode as number, {
             ...params(),
-            taskDefinitionVersion: props.tasks.find(
-              (item) => item.code === form.value.taskCode
-            )?.version
+            taskDefinitionVersion: selected?.version
           })
         }
         window.$message.success(t('project.workflow.success'))
@@ -244,6 +249,26 @@ const TaskScheduleModal = defineComponent({
       })
     })
 
+    const taskOptions = () => {
+      const list = props.tasks.slice()
+      const row = props.row || {}
+      // keep the task of the edited schedule selectable even when it is outside the loaded page
+      if (
+        row.id &&
+        row.taskDefinitionCode &&
+        !list.some((item: any) => item.code === row.taskDefinitionCode)
+      ) {
+        list.unshift({
+          code: row.taskDefinitionCode,
+          name: row.taskDefinitionName,
+          taskType: row.taskDefinitionType,
+          version: row.taskDefinitionVersion,
+          __scheduled: false
+        })
+      }
+      return list
+    }
+
     return {
       t,
       saving,
@@ -254,6 +279,7 @@ const TaskScheduleModal = defineComponent({
       alertGroups,
       environmentList,
       isEdit,
+      taskOptions,
       handlePreview,
       handleConfirm,
       close
@@ -273,7 +299,7 @@ const TaskScheduleModal = defineComponent({
           <NFormItem label={t('project.task.task_name')}>
             <NSelect
               v-model:value={this.form.taskCode}
-              options={this.tasks.map((item: any) => ({
+              options={this.taskOptions().map((item: any) => ({
                 label: item.__scheduled
                   ? `${item.name} (${item.taskType}) - ${t('project.task.timing_task_scheduled')}`
                   : `${item.name} (${item.taskType})`,
@@ -281,7 +307,6 @@ const TaskScheduleModal = defineComponent({
                 disabled: item.__scheduled
               }))}
               filterable
-              disabled={this.isEdit()}
               loading={this.taskOptionsLoading}
               placeholder={t('project.task.timing_task_required')}
             />

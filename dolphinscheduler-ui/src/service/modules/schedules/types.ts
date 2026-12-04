@@ -66,6 +66,7 @@ interface CreateScheduleReq extends ScheduleReq, WorkflowDefinitionCodeReq {
  */
 interface CreateTaskScheduleReq extends ScheduleReq {
   taskDefinitionVersion?: number
+  taskDefinitionCode?: number
   environmentCode?: number
   failureStrategy?: 'END' | 'CONTINUE'
   workflowInstancePriority?: 'HIGHEST' | 'HIGH' | 'MEDIUM' | 'LOW' | 'LOWEST'

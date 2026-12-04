@@ -27,6 +27,7 @@ import org.apache.dolphinscheduler.plugin.storage.api.StorageOperator;
 import org.apache.dolphinscheduler.plugin.storage.api.constants.StorageConstants;
 import org.apache.dolphinscheduler.spi.enums.ResourceType;
 
+import java.net.URISyntaxException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -42,8 +43,18 @@ class LocalStorageOperatorTest {
 
     private StorageOperator storageOperator;
 
-    private static final String STORAGE_BASE_DIR =
-            Paths.get(LocalStorageOperatorTest.class.getResource("/").getFile(), "localStorage").toString();
+    private static final String STORAGE_BASE_DIR = resolveStorageBaseDir();
+
+    private static String resolveStorageBaseDir() {
+        try {
+            // getResource("/").getFile() returns "/D:/..." on Windows, which Paths.get rejects.
+            return Paths.get(LocalStorageOperatorTest.class.getResource("/").toURI())
+                    .resolve("localStorage")
+                    .toString();
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException("Cannot resolve the test resource directory", e);
+        }
+    }
     private static final String TENANT_CODE = "default";
     private static final String TENANT_BASE_DIR =
             Paths.get(STORAGE_BASE_DIR, TENANT_CODE, StorageOperator.FILE_FOLDER_NAME).toString();
@@ -250,7 +261,7 @@ class LocalStorageOperatorTest {
                 .filter(v -> v.getFileName().contains("emptyDirectory"))
                 .findFirst()
                 .orElse(null);
-        assertThat(storageEntity1.getFullName()).isEqualTo(TENANT_BASE_DIR + "/emptyDirectory");
+        assertThat(storageEntity1.getFullName()).isEqualTo(Paths.get(TENANT_BASE_DIR, "emptyDirectory").toString());
         assertThat(storageEntity1.getFileName()).isEqualTo("emptyDirectory");
         assertThat(storageEntity1.getPfullName()).isEqualTo(TENANT_BASE_DIR);
         assertThat(storageEntity1.isDirectory()).isTrue();
@@ -260,7 +271,7 @@ class LocalStorageOperatorTest {
                 .filter(v -> v.getFileName().contains("sqlDirectory"))
                 .findFirst()
                 .orElse(null);
-        assertThat(storageEntity2.getFullName()).isEqualTo(TENANT_BASE_DIR + "/sqlDirectory");
+        assertThat(storageEntity2.getFullName()).isEqualTo(Paths.get(TENANT_BASE_DIR, "sqlDirectory").toString());
         assertThat(storageEntity2.getFileName()).isEqualTo("sqlDirectory");
         assertThat(storageEntity2.getPfullName()).isEqualTo(TENANT_BASE_DIR);
         assertThat(storageEntity2.isDirectory()).isTrue();
@@ -269,14 +280,14 @@ class LocalStorageOperatorTest {
 
     @Test
     void testListStorageEntity_directoryEmpty() {
-        String resourceFileAbsolutePath = TENANT_BASE_DIR + "/emptyDirectory";
+        String resourceFileAbsolutePath = Paths.get(TENANT_BASE_DIR, "emptyDirectory").toString();
         List<StorageEntity> storageEntities = storageOperator.listStorageEntity(resourceFileAbsolutePath);
         assertThat(storageEntities.size()).isEqualTo(0);
     }
 
     @Test
     void testListStorageEntity_directoryNotExist() {
-        String resourceFileAbsolutePath = TENANT_BASE_DIR + "/notExistDirectory";
+        String resourceFileAbsolutePath = Paths.get(TENANT_BASE_DIR, "notExistDirectory").toString();
         assertThat(storageOperator.listStorageEntity(resourceFileAbsolutePath)).isEmpty();
     }
 

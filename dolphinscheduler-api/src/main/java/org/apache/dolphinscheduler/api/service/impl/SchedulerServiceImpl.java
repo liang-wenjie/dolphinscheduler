@@ -561,18 +561,16 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
         final Project project = projectDao.queryByCode(projectCode);
         projectService.checkProjectAndAuthThrowException(loginUser, project, null);
 
-        final List<Schedule> schedules = scheduleDao.querySchedulerListByProjectName(project.getName());
+        final List<Schedule> schedules = scheduleDao.queryTaskScheduleListByProjectCode(projectCode);
         final List<ScheduleVO> result = new ArrayList<>();
         for (Schedule schedule : schedules) {
-            if (schedule.getScheduleTargetType() != ScheduleTargetType.TASK) {
-                continue;
-            }
             final ScheduleVO vo = new ScheduleVO(schedule);
-            // Fill in the task name for display.
+            // Fill in the task name and task type for display.
             if (schedule.getTaskDefinitionCode() != null) {
                 final TaskDefinition taskDefinition = taskDefinitionDao.queryByCode(schedule.getTaskDefinitionCode());
                 if (taskDefinition != null) {
                     vo.setTaskDefinitionName(taskDefinition.getName());
+                    vo.setTaskDefinitionType(taskDefinition.getTaskType());
                 }
             }
             result.add(vo);

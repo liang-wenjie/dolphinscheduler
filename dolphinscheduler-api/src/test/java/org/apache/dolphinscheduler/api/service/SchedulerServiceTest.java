@@ -22,6 +22,7 @@ import org.apache.dolphinscheduler.api.enums.Status;
 import org.apache.dolphinscheduler.api.exceptions.ServiceException;
 import org.apache.dolphinscheduler.api.service.impl.SchedulerServiceImpl;
 import org.apache.dolphinscheduler.api.validator.TenantExistValidator;
+import org.apache.dolphinscheduler.api.vo.ScheduleVO;
 import org.apache.dolphinscheduler.common.enums.FailureStrategy;
 import org.apache.dolphinscheduler.common.enums.Priority;
 import org.apache.dolphinscheduler.common.enums.ReleaseState;
@@ -41,6 +42,9 @@ import org.apache.dolphinscheduler.dao.repository.TaskDefinitionDao;
 import org.apache.dolphinscheduler.dao.repository.WorkflowDefinitionDao;
 import org.apache.dolphinscheduler.scheduler.api.SchedulerApi;
 
+import java.util.Arrays;
+import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Assertions;
@@ -651,6 +655,25 @@ public class SchedulerServiceTest extends BaseServiceTestTool {
 
         Assertions.assertEquals(Status.TASK_DEFINE_NOT_EXIST.getCode(), ex.getCode());
         Mockito.verifyNoInteractions(schedulerApi);
+    }
+
+    @Test
+    public void testQueryTaskSchedulesFillsTaskNameAndType() {
+        Schedule taskSchedule = this.getTaskSchedule();
+        taskSchedule.setStartTime(new Date());
+        taskSchedule.setEndTime(new Date());
+        TaskDefinition taskDefinition = this.getTaskDefinition();
+        taskDefinition.setTaskType("SHELL");
+        Mockito.when(projectDao.queryByCode(projectCode)).thenReturn(this.getProject());
+        Mockito.when(scheduleDao.queryTaskScheduleListByProjectCode(projectCode))
+                .thenReturn(Arrays.asList(taskSchedule));
+        Mockito.when(taskDefinitionDao.queryByCode(taskDefinitionCode)).thenReturn(taskDefinition);
+
+        List<ScheduleVO> result = schedulerService.queryTaskSchedules(user, projectCode);
+
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertEquals(taskDefinition.getName(), result.get(0).getTaskDefinitionName());
+        Assertions.assertEquals("SHELL", result.get(0).getTaskDefinitionType());
     }
 
     @Test

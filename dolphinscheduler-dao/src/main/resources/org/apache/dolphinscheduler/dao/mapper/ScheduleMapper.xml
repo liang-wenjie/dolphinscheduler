@@ -71,6 +71,17 @@
         join t_ds_user as u on s.user_id = u.id
         where p.name = #{projectName}
     </select>
+    <select id="queryTaskScheduleListByProjectCode" resultType="org.apache.dolphinscheduler.dao.entity.Schedule">
+        select s.*, p.name as project_name, u.user_name, e.name as environment_name
+        from t_ds_schedules s
+        join t_ds_task_definition t on s.task_definition_code = t.code
+        join t_ds_project as p on t.project_code = p.code
+        join t_ds_user as u on s.user_id = u.id
+        left join t_ds_environment as e on s.environment_code = e.code
+        where p.code = #{projectCode}
+        and s.schedule_target_type = #{scheduleTargetType}
+        order by s.update_time desc
+    </select>
     <select id="selectAllByWorkflowDefinitionArray" resultType="org.apache.dolphinscheduler.dao.entity.Schedule">
         select
         <include refid="baseSql"/>

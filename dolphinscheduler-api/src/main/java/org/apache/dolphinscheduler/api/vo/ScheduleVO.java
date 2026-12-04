@@ -60,6 +60,11 @@ public class ScheduleVO {
      */
     private String taskDefinitionName;
 
+    /**
+     * Task type of the task definition, filled in when querying task schedules for display.
+     */
+    private String taskDefinitionType;
+
     private String projectName;
 
     private String definitionDescription;

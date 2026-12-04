@@ -34,6 +34,11 @@ public interface ScheduleDao extends IDao<Schedule> {
 
     List<Schedule> querySchedulerListByProjectName(String projectName);
 
+    /**
+     * Query the cron schedules of the standalone task definitions owned by a project.
+     */
+    List<Schedule> queryTaskScheduleListByProjectCode(long projectCode);
+
     IPage<Schedule> queryByProjectAndWorkflowDefinitionCodePaging(IPage<Schedule> page,
                                                                   long projectCode,
                                                                   long workflowDefinitionCode,

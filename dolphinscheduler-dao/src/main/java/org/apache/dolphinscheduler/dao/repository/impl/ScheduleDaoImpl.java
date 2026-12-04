@@ -18,6 +18,7 @@
 package org.apache.dolphinscheduler.dao.repository.impl;
 
 import org.apache.dolphinscheduler.dao.entity.Schedule;
+import org.apache.dolphinscheduler.dao.entity.ScheduleTargetType;
 import org.apache.dolphinscheduler.dao.mapper.ScheduleMapper;
 import org.apache.dolphinscheduler.dao.repository.BaseDao;
 import org.apache.dolphinscheduler.dao.repository.ScheduleDao;
@@ -52,6 +53,11 @@ public class ScheduleDaoImpl extends BaseDao<Schedule, ScheduleMapper> implement
     @Override
     public List<Schedule> querySchedulerListByProjectName(String projectName) {
         return mybatisMapper.querySchedulerListByProjectName(projectName);
+    }
+
+    @Override
+    public List<Schedule> queryTaskScheduleListByProjectCode(long projectCode) {
+        return mybatisMapper.queryTaskScheduleListByProjectCode(projectCode, ScheduleTargetType.TASK.getCode());
     }
 
     @Override

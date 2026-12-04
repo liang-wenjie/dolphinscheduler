@@ -44,6 +44,16 @@ public interface ScheduleMapper extends BaseMapper<Schedule> {
     List<Schedule> queryReleaseSchedulerListByWorkflowDefinitionCode(@Param("workflowDefinitionCode") long workflowDefinitionCode);
 
     /**
+     * query the cron schedules of the standalone task definitions owned by a project
+     *
+     * @param projectCode projectCode
+     * @param scheduleTargetType scheduleTargetType code
+     * @return schedule list
+     */
+    List<Schedule> queryTaskScheduleListByProjectCode(@Param("projectCode") long projectCode,
+                                                      @Param("scheduleTargetType") int scheduleTargetType);
+
+    /**
      * scheduler page
      *
      * @param page page

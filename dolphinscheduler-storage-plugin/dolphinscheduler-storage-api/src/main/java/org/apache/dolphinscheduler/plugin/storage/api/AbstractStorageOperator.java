@@ -38,9 +38,19 @@ public abstract class AbstractStorageOperator implements StorageOperator {
 
     @Override
     public ResourceMetadata getResourceMetaData(String resourceAbsolutePath) {
-        String storageBaseDirectory = getStorageBaseDirectory();
-        String resourceSegment = StringUtils.substringAfter(resourceAbsolutePath, storageBaseDirectory);
-        String[] segments = StringUtils.split(resourceSegment, File.separator, 3);
+        final String storageBaseDirectory = getStorageBaseDirectory();
+        // The base directory comes from configuration and always uses '/', while the resource
+        // path is usually built from Path/File and uses the platform separator (and on Windows
+        // carries the drive letter). Normalize both sides so the path can be resolved.
+        final String normalizedBaseDirectory = normalizePathSeparator(storageBaseDirectory);
+        final String normalizedResourcePath = normalizePathSeparator(resourceAbsolutePath);
+        final String baseDirectoryWithSeparator =
+                normalizedBaseDirectory.endsWith("/") ? normalizedBaseDirectory : normalizedBaseDirectory + "/";
+        if (!normalizedResourcePath.startsWith(baseDirectoryWithSeparator)) {
+            throw new IllegalArgumentException("Invalid resource path: " + resourceAbsolutePath);
+        }
+        String resourceSegment = normalizedResourcePath.substring(baseDirectoryWithSeparator.length());
+        String[] segments = StringUtils.split(resourceSegment, "/", 3);
         if (segments.length == 0) {
             throw new IllegalArgumentException("Invalid resource path: " + resourceAbsolutePath);
         }
@@ -51,8 +61,13 @@ public abstract class AbstractStorageOperator implements StorageOperator {
                 .tenant(segments[0])
                 .resourceType(ResourceType.FILE)
                 .resourceRelativePath(segments.length == 2 ? "/" : segments[2])
-                .resourceParentAbsolutePath(StringUtils.substringBeforeLast(resourceAbsolutePath, File.separator))
+                .resourceParentAbsolutePath(StringUtils.substringBeforeLast(normalizedResourcePath, "/")
+                        .replace('/', File.separatorChar))
                 .build();
+    }
+
+    protected static String normalizePathSeparator(String path) {
+        return path == null ? null : path.replace('\\', '/');
     }
 
     @Override

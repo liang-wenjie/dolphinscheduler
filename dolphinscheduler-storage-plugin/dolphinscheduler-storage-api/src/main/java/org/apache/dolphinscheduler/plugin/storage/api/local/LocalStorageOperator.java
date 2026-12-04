@@ -50,7 +50,10 @@ import com.google.common.collect.Lists;
 public class LocalStorageOperator extends AbstractStorageOperator implements Closeable, StorageOperator {
 
     public LocalStorageOperator(String resourceBaseAbsolutePath) throws IOException {
-        super(resourceBaseAbsolutePath);
+        // Resolve the configured base directory against the current working directory, so a
+        // relative or drive-less config value (e.g. /tmp/dolphinscheduler on Windows) matches the
+        // absolute resource paths produced by Path#toAbsolutePath().
+        super(Paths.get(resourceBaseAbsolutePath).toAbsolutePath().normalize().toString());
         final Path path = Paths.get(resourceBaseAbsolutePath);
         if (Files.exists(path)) {
             if (!Files.isDirectory(path)) {

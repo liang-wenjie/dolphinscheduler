@@ -35,10 +35,14 @@ import {
   DeleteOutlined,
   EditOutlined,
   PlusOutlined,
-  ReloadOutlined
+  ReloadOutlined,
+  SearchOutlined
 } from '@vicons/antd'
 import Card from '@/components/card'
-import { COLUMN_WIDTH_CONFIG } from '@/common/column-width-config'
+import {
+  COLUMN_WIDTH_CONFIG,
+  calculateTableWidth
+} from '@/common/column-width-config'
 import {
   deleteTaskSchedule,
   offlineTaskSchedule,
@@ -155,18 +159,27 @@ const TaskTimingList = defineComponent({
     }
 
     const columns = [
-      { title: '#', key: 'index', render: (_: any, i: number) => (page.value - 1) * pageSize.value + i + 1, width: 60 },
+      {
+        title: '#',
+        key: 'index',
+        ...COLUMN_WIDTH_CONFIG['index'],
+        render: (_: any, i: number) => (page.value - 1) * pageSize.value + i + 1
+      },
       {
         title: t('project.task.timing_name'),
         key: 'name',
-        minWidth: 160,
+        ...COLUMN_WIDTH_CONFIG['name'],
         render: (row: any) => row.name || row.taskDefinitionName || '-'
       },
-      { title: t('project.task.task_name'), key: 'taskDefinitionName', minWidth: 160 },
+      {
+        title: t('project.task.task_name'),
+        key: 'taskDefinitionName',
+        ...COLUMN_WIDTH_CONFIG['name']
+      },
       { title: t('project.task.task_type'), key: 'taskDefinitionType', ...COLUMN_WIDTH_CONFIG['type'] },
-      { title: t('project.workflow.crontab'), key: 'crontab', minWidth: 140 },
-      { title: t('project.workflow.schedule_start_time'), key: 'startTime', minWidth: 160 },
-      { title: t('project.workflow.schedule_end_time'), key: 'endTime', minWidth: 160 },
+      { title: t('project.workflow.crontab'), key: 'crontab', width: 140 },
+      { title: t('project.workflow.schedule_start_time'), key: 'startTime', ...COLUMN_WIDTH_CONFIG['timeZone'] },
+      { title: t('project.workflow.schedule_end_time'), key: 'endTime', ...COLUMN_WIDTH_CONFIG['timeZone'] },
       {
         title: t('project.workflow.status'),
         key: 'releaseState',
@@ -258,6 +271,8 @@ const TaskTimingList = defineComponent({
 
     onMounted(load)
 
+    const tableWidth = computed(() => calculateTableWidth(columns as any))
+
     return {
       t,
       loading,
@@ -268,6 +283,7 @@ const TaskTimingList = defineComponent({
       pageCount,
       pagedRows,
       columns,
+      tableWidth,
       showModal,
       modalRow,
       tasks,
@@ -281,58 +297,68 @@ const TaskTimingList = defineComponent({
   },
   render() {
     return (
-      <Card title={this.t('project.task.task_timing')}>
-        <NSpace vertical>
-          <NSpace justify='space-between' align='center'>
-            <NSpace align='center'>
+      <NSpace vertical>
+        <Card>
+          <NSpace justify='space-between'>
+            <NButton size='small' type='primary' onClick={this.openCreate}>
+              <NIcon>
+                <PlusOutlined />
+              </NIcon>
+              {this.t('project.task.timing_create')}
+            </NButton>
+            <NSpace>
               <NInput
+                size='small'
+                clearable
                 value={this.keyword}
                 onUpdateValue={(value: string) => {
                   this.keyword = value
                   this.handleSearch()
                 }}
-                clearable
+                onClear={() => this.handleSearch()}
                 placeholder={this.t('project.task.timing_filter_placeholder')}
-                style={{ width: '240px' }}
+                style={{ width: '180px' }}
+              />
+              <NButton size='small' type='primary' onClick={this.handleSearch}>
+                <NIcon>
+                  <SearchOutlined />
+                </NIcon>
+              </NButton>
+              <NButton size='small' onClick={this.load}>
+                <NIcon>
+                  <ReloadOutlined />
+                </NIcon>
+              </NButton>
+            </NSpace>
+          </NSpace>
+        </Card>
+        <Card title={this.t('project.task.task_timing')}>
+          <NSpace vertical>
+            <NDataTable
+              loading={this.loading}
+              columns={this.columns as any}
+              data={this.pagedRows}
+              striped
+              size={'small'}
+              scrollX={this.tableWidth}
+            />
+            <NSpace justify='center'>
+              <NPagination
+                v-model:page={this.page}
+                v-model:page-size={this.pageSize}
+                page-count={this.pageCount}
+                show-size-picker
+                page-sizes={[10, 30, 50]}
+                show-quick-jumper
+                onUpdatePage={(value: number) => (this.page = value)}
+                onUpdatePageSize={(value: number) => {
+                  this.pageSize = value
+                  this.handlePageSizeChange()
+                }}
               />
             </NSpace>
-            <NSpace>
-              <NButton size='small' onClick={this.load}>
-                {{
-                  icon: () => h(NIcon, null, { default: () => h(ReloadOutlined) }),
-                  default: () => this.t('project.workflow.refresh')
-                }}
-              </NButton>
-              <NButton size='small' type='primary' onClick={this.openCreate}>
-                {{
-                  icon: () => h(NIcon, null, { default: () => h(PlusOutlined) }),
-                  default: () => this.t('project.task.timing_create')
-                }}
-              </NButton>
-            </NSpace>
           </NSpace>
-          <NDataTable
-            loading={this.loading}
-            columns={this.columns as any}
-            data={this.pagedRows}
-            scrollX={1300}
-          />
-          <NSpace justify='center'>
-            <NPagination
-              v-model:page={this.page}
-              v-model:page-size={this.pageSize}
-              page-count={this.pageCount}
-              show-size-picker
-              page-sizes={[10, 30, 50]}
-              show-quick-jumper
-              onUpdatePage={(value: number) => (this.page = value)}
-              onUpdatePageSize={(value: number) => {
-                this.pageSize = value
-                this.handlePageSizeChange()
-              }}
-            />
-          </NSpace>
-        </NSpace>
+        </Card>
         <TaskScheduleModal
           v-model:show={this.showModal}
           row={this.modalRow}
@@ -340,7 +366,7 @@ const TaskTimingList = defineComponent({
           taskOptionsLoading={this.taskOptionsLoading}
           onUpdateList={this.load}
         />
-      </Card>
+      </NSpace>
     )
   }
 })

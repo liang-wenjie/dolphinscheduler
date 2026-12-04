@@ -163,6 +163,9 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
         scheduleObj.setProjectName(project.getName());
         scheduleObj.setWorkflowDefinitionCode(workflowDefinitionCode);
         scheduleObj.setWorkflowDefinitionName(workflowDefinition.getName());
+        // workflow schedule, reserve the task columns so uniq_schedules_target_code stays effective
+        scheduleObj.setTaskDefinitionCode(0L);
+        scheduleObj.setScheduleTargetType(ScheduleTargetType.WORKFLOW);
 
         ScheduleParam scheduleParam = JSONUtils.parseObject(schedule, ScheduleParam.class);
         if (DateUtils.differSec(scheduleParam.getStartTime(), scheduleParam.getEndTime()) == 0) {

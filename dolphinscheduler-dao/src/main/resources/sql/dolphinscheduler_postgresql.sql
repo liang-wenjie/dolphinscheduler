@@ -805,8 +805,9 @@ CREATE TABLE t_ds_schedules (
   update_time timestamp NOT NULL ,
   PRIMARY KEY (id)
 );
-CREATE UNIQUE INDEX uniq_schedules_workflow_definition_code ON t_ds_schedules (workflow_definition_code);
-CREATE UNIQUE INDEX uniq_schedules_task_definition_code ON t_ds_schedules (task_definition_code);
+-- One schedule per target: workflow schedules keep task_definition_code at 0 and task-only schedules
+-- keep workflow_definition_code at 0, so uniqueness has to be enforced on the pair instead of either column.
+CREATE UNIQUE INDEX uniq_schedules_target_code ON t_ds_schedules (workflow_definition_code, task_definition_code);
 
 --
 -- Table structure for table t_ds_session

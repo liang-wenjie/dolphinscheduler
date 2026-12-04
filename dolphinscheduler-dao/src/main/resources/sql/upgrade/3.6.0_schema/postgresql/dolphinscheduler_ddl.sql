@@ -27,9 +27,12 @@ ALTER TABLE t_ds_schedules ADD COLUMN task_definition_code bigint DEFAULT NULL;
 ALTER TABLE t_ds_schedules ADD COLUMN task_definition_version int DEFAULT NULL;
 ALTER TABLE t_ds_schedules ADD COLUMN schedule_target_type int NOT NULL DEFAULT 0;
 
--- The old unique constraint only allowed one schedule per workflow definition; it must be
--- dropped before a task-only schedule (workflow_definition_code IS NULL) can be inserted.
+-- The old unique constraint only allowed one schedule per workflow definition column; it must be
+-- dropped because task-only schedules reuse the same table with workflow_definition_code = 0.
 ALTER TABLE t_ds_schedules DROP CONSTRAINT IF EXISTS uniq_workflow_definition_code;
+DROP INDEX IF EXISTS uniq_workflow_definition_code;
 
-CREATE UNIQUE INDEX IF NOT EXISTS uniq_workflow_definition_code ON t_ds_schedules (workflow_definition_code);
-CREATE UNIQUE INDEX IF NOT EXISTS uniq_task_definition_code ON t_ds_schedules (task_definition_code);
+-- Workflow schedules keep task_definition_code = 0, task-only schedules keep workflow_definition_code = 0,
+-- so uniqueness is enforced on the pair instead of on a single column.
+UPDATE t_ds_schedules SET task_definition_code = 0 WHERE task_definition_code IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_schedules_target_code ON t_ds_schedules (workflow_definition_code, task_definition_code);

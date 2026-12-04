@@ -878,8 +878,7 @@ CREATE TABLE `t_ds_schedules` (
   `create_time` datetime NOT NULL COMMENT 'create time',
   `update_time` datetime NOT NULL COMMENT 'update time',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_workflow_definition_code` (`workflow_definition_code`),
-  UNIQUE KEY `uniq_task_definition_code` (`task_definition_code`)
+  UNIQUE KEY `uniq_schedules_target_code` (`workflow_definition_code`,`task_definition_code`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8 COLLATE = utf8_bin;
 
 -- ----------------------------

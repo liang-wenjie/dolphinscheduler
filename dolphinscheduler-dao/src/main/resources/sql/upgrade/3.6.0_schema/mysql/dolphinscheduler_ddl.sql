@@ -29,9 +29,12 @@ ALTER TABLE `t_ds_schedules`
     ADD COLUMN `task_definition_version` int(11) DEFAULT NULL COMMENT 'standalone task definition version' AFTER `task_definition_code`,
     ADD COLUMN `schedule_target_type` tinyint(4) NOT NULL DEFAULT 0 COMMENT 'schedule target type: 0 workflow, 1 standalone task' AFTER `task_definition_version`;
 
--- The old unique key only allowed one schedule per workflow definition; it must be dropped
--- before a task-only schedule (workflow_definition_code = NULL) can be inserted.
+-- The old unique key only allowed one schedule per workflow definition column; it must be dropped
+-- because task-only schedules reuse the same table with workflow_definition_code = 0.
 ALTER TABLE `t_ds_schedules` DROP INDEX `uniq_workflow_definition_code`;
 
-CREATE UNIQUE INDEX `uniq_workflow_definition_code` ON `t_ds_schedules` (`workflow_definition_code`);
-CREATE UNIQUE INDEX `uniq_task_definition_code` ON `t_ds_schedules` (`task_definition_code`);
+-- Workflow schedules keep task_definition_code = 0, task-only schedules keep workflow_definition_code = 0,
+-- so uniqueness is enforced on the pair instead of on a single column.
+UPDATE `t_ds_schedules` SET `task_definition_code` = 0 WHERE `task_definition_code` IS NULL;
+
+CREATE UNIQUE INDEX `uniq_schedules_target_code` ON `t_ds_schedules` (`workflow_definition_code`, `task_definition_code`);

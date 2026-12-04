@@ -227,7 +227,8 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
                                        Priority workflowInstancePriority,
                                        String workerGroup,
                                        String tenantCode,
-                                       Long environmentCode) {
+                                       Long environmentCode,
+                                       String scheduleName) {
         final Project project = projectDao.queryByCode(projectCode);
         projectService.checkHasProjectWritePermissionThrowException(loginUser, project);
 
@@ -246,6 +247,7 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
         final Schedule scheduleObj = new Schedule();
         final Date now = new Date();
         scheduleObj.setTenantCode(tenantCode);
+        scheduleObj.setName(StringUtils.isBlank(scheduleName) ? null : scheduleName.trim());
         scheduleObj.setProjectName(project.getName());
         // A task-only schedule has no workflow; workflow code stays 0 (NOT NULL column).
         scheduleObj.setWorkflowDefinitionCode(0L);
@@ -306,7 +308,8 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
                                        String tenantCode,
                                        Long environmentCode,
                                        Long taskDefinitionCode,
-                                       Integer taskDefinitionVersion) {
+                                       Integer taskDefinitionVersion,
+                                       String scheduleName) {
         final Project project = projectDao.queryByCode(projectCode);
         projectService.checkHasProjectWritePermissionThrowException(loginUser, project);
 
@@ -321,6 +324,9 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
 
         tenantExistValidator.validate(tenantCode);
         schedule.setTenantCode(tenantCode);
+        if (scheduleName != null) {
+            schedule.setName(StringUtils.isBlank(scheduleName) ? null : scheduleName.trim());
+        }
 
         if (StringUtils.isNotEmpty(scheduleExpression)) {
             applyScheduleExpression(schedule, scheduleExpression);

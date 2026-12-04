@@ -71,6 +71,7 @@ public interface SchedulerService {
      * @param workerGroup           worker group
      * @param tenantCode            tenant code
      * @param environmentCode       environment code
+     * @param scheduleName          optional display name of the schedule
      * @return the created schedule
      */
     Schedule insertTaskSchedule(User loginUser,
@@ -84,7 +85,8 @@ public interface SchedulerService {
                                 Priority workflowInstancePriority,
                                 String workerGroup,
                                 String tenantCode,
-                                Long environmentCode);
+                                Long environmentCode,
+                                String scheduleName);
 
     /**
      * Update the cron schedule bound to a standalone task definition.
@@ -102,6 +104,7 @@ public interface SchedulerService {
      * @param environmentCode       environment code
      * @param taskDefinitionCode    the task definition to re-bind the schedule to, null keeps the current one
      * @param taskDefinitionVersion version of the re-bound task definition, uses its latest version when empty
+     * @param scheduleName          optional display name of the schedule
      * @return the updated schedule
      */
     Schedule updateTaskSchedule(User loginUser,
@@ -116,7 +119,8 @@ public interface SchedulerService {
                                 String tenantCode,
                                 Long environmentCode,
                                 Long taskDefinitionCode,
-                                Integer taskDefinitionVersion);
+                                Integer taskDefinitionVersion,
+                                String scheduleName);
 
     /**
      * Online a schedule that triggers a standalone task definition.

@@ -25,6 +25,7 @@ ALTER TABLE `t_ds_command`
 -- ----------------------------------------------------------------------------
 ALTER TABLE `t_ds_schedules`
     MODIFY COLUMN `workflow_definition_code` bigint(20) DEFAULT NULL COMMENT 'workflow definition code',
+    ADD COLUMN `name` varchar(255) DEFAULT NULL COMMENT 'schedule name, falls back to the target name when empty' AFTER `id`,
     ADD COLUMN `task_definition_code` bigint(20) DEFAULT NULL COMMENT 'standalone task definition code' AFTER `workflow_definition_code`,
     ADD COLUMN `task_definition_version` int(11) DEFAULT NULL COMMENT 'standalone task definition version' AFTER `task_definition_code`,
     ADD COLUMN `schedule_target_type` tinyint(4) NOT NULL DEFAULT 0 COMMENT 'schedule target type: 0 workflow, 1 standalone task' AFTER `task_definition_version`;

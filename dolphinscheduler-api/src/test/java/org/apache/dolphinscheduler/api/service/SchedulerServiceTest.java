@@ -687,7 +687,7 @@ public class SchedulerServiceTest extends BaseServiceTestTool {
         ServiceException ex = Assertions.assertThrows(ServiceException.class,
                 () -> schedulerService.updateTaskSchedule(user, projectCode, scheduleId, scheduleExpression(null),
                         WarningType.NONE, 0, FailureStrategy.CONTINUE, Priority.MEDIUM, "default", "tenantCode",
-                        environmentCode, null, null));
+                        environmentCode, null, null, null));
 
         Assertions.assertEquals(Status.SCHEDULE_CRON_ONLINE_FORBID_UPDATE.getCode(), ex.getCode());
         Mockito.verify(scheduleDao, Mockito.never()).updateById(Mockito.any());
@@ -703,7 +703,7 @@ public class SchedulerServiceTest extends BaseServiceTestTool {
 
         Schedule result = schedulerService.updateTaskSchedule(user, projectCode, scheduleId, scheduleExpression(null),
                 WarningType.NONE, 0, FailureStrategy.CONTINUE, Priority.MEDIUM, "default", "tenantCode",
-                environmentCode, null, null);
+                environmentCode, null, null, null);
 
         Assertions.assertSame(schedule, result);
         Assertions.assertEquals("0 0 6 * * ? *", schedule.getCrontab());
@@ -729,7 +729,7 @@ public class SchedulerServiceTest extends BaseServiceTestTool {
 
         schedulerService.updateTaskSchedule(user, projectCode, scheduleId, scheduleExpression(null),
                 WarningType.NONE, 0, FailureStrategy.CONTINUE, Priority.MEDIUM, "default", "tenantCode",
-                environmentCode, targetTaskCode, null);
+                environmentCode, targetTaskCode, null, null);
 
         Assertions.assertEquals(targetTaskCode, schedule.getTaskDefinitionCode().longValue());
         Assertions.assertEquals(3, schedule.getTaskDefinitionVersion().intValue());
@@ -755,7 +755,7 @@ public class SchedulerServiceTest extends BaseServiceTestTool {
         ServiceException ex = Assertions.assertThrows(ServiceException.class,
                 () -> schedulerService.updateTaskSchedule(user, projectCode, scheduleId, scheduleExpression(null),
                         WarningType.NONE, 0, FailureStrategy.CONTINUE, Priority.MEDIUM, "default", "tenantCode",
-                        environmentCode, targetTaskCode, null));
+                        environmentCode, targetTaskCode, null, null));
 
         Assertions.assertEquals(Status.SCHEDULE_ALREADY_EXISTS.getCode(), ex.getCode());
         Mockito.verify(scheduleDao, Mockito.never()).updateById(Mockito.any());

@@ -856,6 +856,7 @@ CREATE TABLE `t_ds_resources` (
 DROP TABLE IF EXISTS `t_ds_schedules`;
 CREATE TABLE `t_ds_schedules` (
   `id` int(11) NOT NULL AUTO_INCREMENT COMMENT 'key',
+  `name` varchar(255) DEFAULT NULL COMMENT 'schedule name, falls back to the target name when empty',
   `workflow_definition_code` bigint(20) DEFAULT NULL COMMENT 'workflow definition code',
   `task_definition_code` bigint(20) DEFAULT NULL COMMENT 'standalone task definition code',
   `task_definition_version` int(11) DEFAULT NULL COMMENT 'standalone task definition version',

@@ -23,6 +23,7 @@ ALTER TABLE t_ds_command ADD COLUMN task_definition_version int NOT NULL DEFAULT
 -- Decouple task from workflow: allow a schedule to bind a standalone task.
 -- ----------------------------------------------------------------------------
 ALTER TABLE t_ds_schedules ALTER COLUMN workflow_definition_code DROP NOT NULL;
+ALTER TABLE t_ds_schedules ADD COLUMN name varchar(255) DEFAULT NULL;
 ALTER TABLE t_ds_schedules ADD COLUMN task_definition_code bigint DEFAULT NULL;
 ALTER TABLE t_ds_schedules ADD COLUMN task_definition_version int DEFAULT NULL;
 ALTER TABLE t_ds_schedules ADD COLUMN schedule_target_type int NOT NULL DEFAULT 0;

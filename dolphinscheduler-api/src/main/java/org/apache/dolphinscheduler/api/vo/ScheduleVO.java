@@ -36,6 +36,11 @@ public class ScheduleVO {
 
     private int id;
 
+    /**
+     * Optional schedule name, the list falls back to the task name when it is empty.
+     */
+    private String name;
+
     private long workflowDefinitionCode;
 
     private String workflowDefinitionName;
@@ -113,6 +118,7 @@ public class ScheduleVO {
 
     public ScheduleVO(Schedule schedule) {
         this.setId(schedule.getId());
+        this.setName(schedule.getName());
         this.setCrontab(schedule.getCrontab());
         this.setMissedFirePolicy(schedule.getMissedFirePolicy());
         this.setTriggerType(schedule.getTriggerType());

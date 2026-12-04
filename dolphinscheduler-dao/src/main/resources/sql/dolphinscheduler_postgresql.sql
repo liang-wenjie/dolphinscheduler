@@ -782,6 +782,7 @@ CREATE TABLE t_ds_resources (
 DROP TABLE IF EXISTS t_ds_schedules;
 CREATE TABLE t_ds_schedules (
   id int NOT NULL ,
+  name varchar(255) DEFAULT NULL ,
   workflow_definition_code bigint DEFAULT NULL ,
   task_definition_code bigint DEFAULT NULL ,
   task_definition_version int DEFAULT NULL ,

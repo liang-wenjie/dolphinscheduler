@@ -47,6 +47,12 @@ public class Schedule {
     private Integer id;
 
     /**
+     * Optional display name of the schedule itself, falling back to the target name when empty.
+     */
+    @TableField("name")
+    private String name;
+
+    /**
      * The workflow definition code bound by this schedule.
      *
      * <p>Kept as a primitive for backward compatibility with the existing workflow-schedule code

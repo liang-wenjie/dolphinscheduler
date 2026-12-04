@@ -151,10 +151,11 @@ public class SchedulerController extends BaseController {
                                                @RequestParam(value = "workerGroup", required = false, defaultValue = "default") String workerGroup,
                                                @RequestParam(value = "tenantCode", required = false, defaultValue = "default") String tenantCode,
                                                @RequestParam(value = "environmentCode", required = false, defaultValue = "-1") Long environmentCode,
-                                               @RequestParam(value = "workflowInstancePriority", required = false, defaultValue = DEFAULT_WORKFLOW_INSTANCE_PRIORITY) Priority workflowInstancePriority) {
+                                               @RequestParam(value = "workflowInstancePriority", required = false, defaultValue = DEFAULT_WORKFLOW_INSTANCE_PRIORITY) Priority workflowInstancePriority,
+                                               @RequestParam(value = "name", required = false) String name) {
         final Schedule createdSchedule = schedulerService.insertTaskSchedule(
                 loginUser, projectCode, taskCode, taskDefinitionVersion, schedule, warningType, warningGroupId,
-                failureStrategy, workflowInstancePriority, workerGroup, tenantCode, environmentCode);
+                failureStrategy, workflowInstancePriority, workerGroup, tenantCode, environmentCode, name);
         return Result.success(createdSchedule);
     }
 
@@ -202,10 +203,11 @@ public class SchedulerController extends BaseController {
                                                @RequestParam(value = "environmentCode", required = false, defaultValue = "-1") Long environmentCode,
                                                @RequestParam(value = "workflowInstancePriority", required = false, defaultValue = DEFAULT_WORKFLOW_INSTANCE_PRIORITY) Priority workflowInstancePriority,
                                                @RequestParam(value = "taskDefinitionCode", required = false) Long taskDefinitionCode,
-                                               @RequestParam(value = "taskDefinitionVersion", required = false) Integer taskDefinitionVersion) {
+                                               @RequestParam(value = "taskDefinitionVersion", required = false) Integer taskDefinitionVersion,
+                                               @RequestParam(value = "name", required = false) String name) {
         return Result.success(schedulerService.updateTaskSchedule(loginUser, projectCode, id, schedule, warningType,
                 warningGroupId, failureStrategy, workflowInstancePriority, workerGroup, tenantCode, environmentCode,
-                taskDefinitionCode, taskDefinitionVersion));
+                taskDefinitionCode, taskDefinitionVersion, name));
     }
 
     /**

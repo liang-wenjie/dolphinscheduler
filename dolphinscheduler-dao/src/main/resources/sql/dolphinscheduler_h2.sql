@@ -855,6 +855,7 @@ DROP TABLE IF EXISTS t_ds_schedules CASCADE;
 CREATE TABLE t_ds_schedules
 (
     id                        int(11) NOT NULL AUTO_INCREMENT,
+    name                      varchar(255) DEFAULT NULL,
     workflow_definition_code   bigint(20) DEFAULT NULL,
     task_definition_code      bigint(20) DEFAULT NULL,
     task_definition_version   int(11) DEFAULT NULL,

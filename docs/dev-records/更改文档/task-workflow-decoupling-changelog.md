@@ -83,6 +83,17 @@
 - **前端**：`service/modules/schedules` 增加 `queryTaskSchedules`；新增 `views/projects/task/definition/task-timing.tsx`，在任务定义页增加「任务定时」Tab，展示任务调度的 crontab/起止时间/状态/worker 组/租户，支持上线、下线、删除
 - 验证：`vue-tsc --noEmit` 0 错误；`vite build` 成功；后端模块编译通过
 
+### 第五轮：standalone 数据持久化（运行配置，非源码）
+
+- 问题：standalone 默认 `jdbc:h2:mem:`，进程重启后项目和任务全部丢失
+- 修复（运行目录配置）：
+  - `application.yaml`：H2 URL 改为 `jdbc:h2:file:./data/dolphinscheduler`，并设置 `spring.sql.init.mode: never`（DB 已初始化，重启不再执行 schema 脚本，避免清空数据）
+  - 启动脚本 `run-with-shell-win.sh`：启动前用 `CleanRegistry`（Java JDBC 小程序）清理 `t_ds_jdbc_registry_*` 表——JDBC registry 的 EPHEMERAL 节点属于上一次 JVM 的 owner id，重启后新进程无法更新，必须先清理
+  - schema 脚本幂等化：DROP 注释、CREATE 加 IF NOT EXISTS、INSERT 注释（仅在需要重新初始化 DB 时使用）
+- 验证：连续两次强杀进程后重启，两个测试项目（PERSIST_CHECK / PERSIST_CHECK_2）均保留
+
+> 注意：这些是**运行目录**的配置改动（target 下），不在 git 版本控制中；如需提交到源码，应修改 `dolphinscheduler-standalone-server/src/main/resources/application.yaml` 的 H2 URL 与 registry 策略。
+
 ### 已知限制 / 后续工作
 
 - 独立任务目前只支持当前版本（未实现 `TaskDefinitionLog` 历史版本执行）

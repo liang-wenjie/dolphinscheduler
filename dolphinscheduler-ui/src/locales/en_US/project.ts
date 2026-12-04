@@ -59,6 +59,7 @@ export default {
     show_hide_label: 'Show / Hide Label',
     workflow_offline: 'Workflow Offline',
     schedule_offline: 'Schedule Offline',
+    schedule_online: 'Schedule Online',
     schedule_start_time: 'Schedule Start Time',
     schedule_end_time: 'Schedule End Time',
     crontab_expression: 'Crontab',

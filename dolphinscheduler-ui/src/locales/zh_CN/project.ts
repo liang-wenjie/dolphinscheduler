@@ -59,6 +59,7 @@ export default {
     show_hide_label: '显示 / 隐藏标签',
     workflow_offline: '工作流下线',
     schedule_offline: '调度下线',
+    schedule_online: '调度上线',
     schedule_start_time: '定时开始时间',
     schedule_end_time: '定时结束时间',
     crontab_expression: 'Crontab',

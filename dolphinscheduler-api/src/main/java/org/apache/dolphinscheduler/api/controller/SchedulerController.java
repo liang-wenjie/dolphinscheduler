@@ -200,9 +200,12 @@ public class SchedulerController extends BaseController {
                                                @RequestParam(value = "workerGroup", required = false, defaultValue = "default") String workerGroup,
                                                @RequestParam(value = "tenantCode", required = false, defaultValue = "default") String tenantCode,
                                                @RequestParam(value = "environmentCode", required = false, defaultValue = "-1") Long environmentCode,
-                                               @RequestParam(value = "workflowInstancePriority", required = false, defaultValue = DEFAULT_WORKFLOW_INSTANCE_PRIORITY) Priority workflowInstancePriority) {
+                                               @RequestParam(value = "workflowInstancePriority", required = false, defaultValue = DEFAULT_WORKFLOW_INSTANCE_PRIORITY) Priority workflowInstancePriority,
+                                               @RequestParam(value = "taskDefinitionCode", required = false) Long taskDefinitionCode,
+                                               @RequestParam(value = "taskDefinitionVersion", required = false) Integer taskDefinitionVersion) {
         return Result.success(schedulerService.updateTaskSchedule(loginUser, projectCode, id, schedule, warningType,
-                warningGroupId, failureStrategy, workflowInstancePriority, workerGroup, tenantCode, environmentCode));
+                warningGroupId, failureStrategy, workflowInstancePriority, workerGroup, tenantCode, environmentCode,
+                taskDefinitionCode, taskDefinitionVersion));
     }
 
     /**

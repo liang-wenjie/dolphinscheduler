@@ -687,7 +687,7 @@ public class SchedulerServiceTest extends BaseServiceTestTool {
         ServiceException ex = Assertions.assertThrows(ServiceException.class,
                 () -> schedulerService.updateTaskSchedule(user, projectCode, scheduleId, scheduleExpression(null),
                         WarningType.NONE, 0, FailureStrategy.CONTINUE, Priority.MEDIUM, "default", "tenantCode",
-                        environmentCode));
+                        environmentCode, null, null));
 
         Assertions.assertEquals(Status.SCHEDULE_CRON_ONLINE_FORBID_UPDATE.getCode(), ex.getCode());
         Mockito.verify(scheduleDao, Mockito.never()).updateById(Mockito.any());
@@ -703,7 +703,7 @@ public class SchedulerServiceTest extends BaseServiceTestTool {
 
         Schedule result = schedulerService.updateTaskSchedule(user, projectCode, scheduleId, scheduleExpression(null),
                 WarningType.NONE, 0, FailureStrategy.CONTINUE, Priority.MEDIUM, "default", "tenantCode",
-                environmentCode);
+                environmentCode, null, null);
 
         Assertions.assertSame(schedule, result);
         Assertions.assertEquals("0 0 6 * * ? *", schedule.getCrontab());
@@ -711,6 +711,54 @@ public class SchedulerServiceTest extends BaseServiceTestTool {
         Mockito.verify(scheduleDao).updateById(schedule);
         Mockito.verifyNoInteractions(workflowDefinitionDao);
         Mockito.verifyNoInteractions(schedulerApi);
+    }
+
+    @Test
+    public void testUpdateTaskScheduleRebindsAnotherTaskDefinition() {
+        Schedule schedule = this.getTaskSchedule();
+        schedule.setReleaseState(ReleaseState.OFFLINE);
+        long targetTaskCode = taskDefinitionCode + 1;
+        TaskDefinition targetTask = this.getTaskDefinition();
+        targetTask.setCode(targetTaskCode);
+        targetTask.setVersion(3);
+        Mockito.when(projectDao.queryByCode(projectCode)).thenReturn(this.getProject());
+        Mockito.when(scheduleDao.queryById(scheduleId)).thenReturn(schedule);
+        Mockito.when(taskDefinitionDao.queryByCode(taskDefinitionCode)).thenReturn(this.getTaskDefinition());
+        Mockito.when(taskDefinitionDao.queryByCode(targetTaskCode)).thenReturn(targetTask);
+        Mockito.when(scheduleDao.queryByTaskDefinitionCode(targetTaskCode)).thenReturn(null);
+
+        schedulerService.updateTaskSchedule(user, projectCode, scheduleId, scheduleExpression(null),
+                WarningType.NONE, 0, FailureStrategy.CONTINUE, Priority.MEDIUM, "default", "tenantCode",
+                environmentCode, targetTaskCode, null);
+
+        Assertions.assertEquals(targetTaskCode, schedule.getTaskDefinitionCode().longValue());
+        Assertions.assertEquals(3, schedule.getTaskDefinitionVersion().intValue());
+        Mockito.verify(scheduleDao).updateById(schedule);
+    }
+
+    @Test
+    public void testUpdateTaskScheduleRejectsTaskDefinitionAlreadyScheduled() {
+        Schedule schedule = this.getTaskSchedule();
+        schedule.setReleaseState(ReleaseState.OFFLINE);
+        long targetTaskCode = taskDefinitionCode + 1;
+        TaskDefinition targetTask = this.getTaskDefinition();
+        targetTask.setCode(targetTaskCode);
+        Schedule otherSchedule = this.getTaskSchedule();
+        otherSchedule.setId(scheduleId + 1);
+        otherSchedule.setTaskDefinitionCode(targetTaskCode);
+        Mockito.when(projectDao.queryByCode(projectCode)).thenReturn(this.getProject());
+        Mockito.when(scheduleDao.queryById(scheduleId)).thenReturn(schedule);
+        Mockito.when(taskDefinitionDao.queryByCode(taskDefinitionCode)).thenReturn(this.getTaskDefinition());
+        Mockito.when(taskDefinitionDao.queryByCode(targetTaskCode)).thenReturn(targetTask);
+        Mockito.when(scheduleDao.queryByTaskDefinitionCode(targetTaskCode)).thenReturn(otherSchedule);
+
+        ServiceException ex = Assertions.assertThrows(ServiceException.class,
+                () -> schedulerService.updateTaskSchedule(user, projectCode, scheduleId, scheduleExpression(null),
+                        WarningType.NONE, 0, FailureStrategy.CONTINUE, Priority.MEDIUM, "default", "tenantCode",
+                        environmentCode, targetTaskCode, null));
+
+        Assertions.assertEquals(Status.SCHEDULE_ALREADY_EXISTS.getCode(), ex.getCode());
+        Mockito.verify(scheduleDao, Mockito.never()).updateById(Mockito.any());
     }
 
     @Test

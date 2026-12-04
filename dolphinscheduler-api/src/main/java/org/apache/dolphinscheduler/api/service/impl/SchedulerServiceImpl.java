@@ -304,7 +304,9 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
                                        Priority workflowInstancePriority,
                                        String workerGroup,
                                        String tenantCode,
-                                       Long environmentCode) {
+                                       Long environmentCode,
+                                       Long taskDefinitionCode,
+                                       Integer taskDefinitionVersion) {
         final Project project = projectDao.queryByCode(projectCode);
         projectService.checkHasProjectWritePermissionThrowException(loginUser, project);
 
@@ -314,6 +316,8 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
                     ReleaseState.ONLINE.getDescp(), schedule.getId());
             throw new ServiceException(Status.SCHEDULE_CRON_ONLINE_FORBID_UPDATE);
         }
+
+        rebindTaskDefinition(taskDefinitionCode, taskDefinitionVersion, projectCode, schedule);
 
         tenantExistValidator.validate(tenantCode);
         schedule.setTenantCode(tenantCode);
@@ -337,6 +341,33 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
         log.info("Task schedule update complete, projectCode:{}, taskDefinitionCode:{}, scheduleId:{}.",
                 projectCode, schedule.getTaskDefinitionCode(), schedule.getId());
         return schedule;
+    }
+
+    /**
+     * Re-bind a task-only schedule to another standalone task definition.
+     *
+     * Only applied when a different task code is passed; the target task must belong to the project and
+     * must not own a schedule yet, otherwise the unique target key would be violated.
+     */
+    private void rebindTaskDefinition(Long taskDefinitionCode,
+                                      Integer taskDefinitionVersion,
+                                      long projectCode,
+                                      Schedule schedule) {
+        if (taskDefinitionCode == null || taskDefinitionCode.equals(schedule.getTaskDefinitionCode())) {
+            return;
+        }
+        final TaskDefinition taskDefinition = taskDefinitionDao.queryByCode(taskDefinitionCode);
+        if (taskDefinition == null || taskDefinition.getProjectCode() != projectCode) {
+            throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, String.valueOf(taskDefinitionCode));
+        }
+        final Schedule scheduleExists = scheduleDao.queryByTaskDefinitionCode(taskDefinitionCode);
+        if (scheduleExists != null && !scheduleExists.getId().equals(schedule.getId())) {
+            throw new ServiceException(Status.SCHEDULE_ALREADY_EXISTS, taskDefinitionCode, scheduleExists.getId());
+        }
+        schedule.setTaskDefinitionCode(taskDefinitionCode);
+        schedule.setTaskDefinitionVersion(taskDefinitionVersion != null && taskDefinitionVersion > 0
+                ? taskDefinitionVersion
+                : taskDefinition.getVersion());
     }
 
     @Override

@@ -100,6 +100,8 @@ public interface SchedulerService {
      * @param workerGroup           worker group
      * @param tenantCode            tenant code
      * @param environmentCode       environment code
+     * @param taskDefinitionCode    the task definition to re-bind the schedule to, null keeps the current one
+     * @param taskDefinitionVersion version of the re-bound task definition, uses its latest version when empty
      * @return the updated schedule
      */
     Schedule updateTaskSchedule(User loginUser,
@@ -112,7 +114,9 @@ public interface SchedulerService {
                                 Priority workflowInstancePriority,
                                 String workerGroup,
                                 String tenantCode,
-                                Long environmentCode);
+                                Long environmentCode,
+                                Long taskDefinitionCode,
+                                Integer taskDefinitionVersion);
 
     /**
      * Online a schedule that triggers a standalone task definition.

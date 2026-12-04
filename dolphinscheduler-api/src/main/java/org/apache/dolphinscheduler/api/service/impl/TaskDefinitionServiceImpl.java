@@ -784,15 +784,20 @@ public class TaskDefinitionServiceImpl extends BaseServiceImpl implements TaskDe
         IPage<TaskDefinition> definitionPage =
                 taskDefinitionMapper.filterTaskDefinition(new Page<>(pageNo, pageSize), filter);
         // filterTaskDefinition does not filter by taskExecuteType; apply it in memory when requested.
+        // Legacy standalone task definitions may have a null taskExecuteType, treat them as BATCH.
         List<TaskDefinition> definitions = definitionPage.getRecords().stream()
                 .filter(definition -> taskExecuteType == null
-                        || taskExecuteType == definition.getTaskExecuteType())
+                        || taskExecuteType == resolveTaskExecuteType(definition))
                 .collect(Collectors.toList());
         List<TaskMainInfo> records = fillRecords(projectCode, definitions);
         PageInfo<TaskMainInfo> pageInfo = new PageInfo<>(pageNo, pageSize);
         pageInfo.setTotal((int) definitionPage.getTotal());
         pageInfo.setTotalList(records);
         return Result.success(pageInfo);
+    }
+
+    private static TaskExecuteType resolveTaskExecuteType(TaskDefinition definition) {
+        return definition.getTaskExecuteType() == null ? TaskExecuteType.BATCH : definition.getTaskExecuteType();
     }
 
     private List<TaskMainInfo> fillRecords(long projectCode, List<TaskDefinition> definitions) {

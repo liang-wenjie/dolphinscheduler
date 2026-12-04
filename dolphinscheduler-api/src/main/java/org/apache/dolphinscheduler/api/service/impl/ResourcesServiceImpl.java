@@ -77,6 +77,7 @@ import org.apache.dolphinscheduler.plugin.storage.api.StorageOperator;
 import org.apache.dolphinscheduler.spi.enums.ResourceType;
 
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -274,7 +275,7 @@ public class ResourcesServiceImpl extends BaseServiceImpl implements ResourcesSe
         List<ResourceItemVO> result = storageEntities
                 .stream()
                 .filter(storageEntity -> storageEntity.getFileName()
-                        .contains(pagingResourceItemRequest.getResourceNameKeyWord()))
+                        .contains(StringUtils.defaultString(pagingResourceItemRequest.getResourceNameKeyWord())))
                 .skip((long) (pageNo - 1) * pageSize)
                 .limit(pageSize)
                 .map(ResourceItemVO::new)

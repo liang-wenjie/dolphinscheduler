@@ -31,9 +31,9 @@ import { DeleteOutlined } from '@vicons/antd'
 import Card from '@/components/card'
 import {
   queryTaskSchedules,
-  deleteScheduleById,
-  offline,
-  online
+  deleteTaskSchedule,
+  offlineTaskSchedule,
+  onlineTaskSchedule
 } from '@/service/modules/schedules'
 
 /**
@@ -60,9 +60,9 @@ const TaskTimingList = defineComponent({
 
     const changeState = async (row: any) => {
       if (row.releaseState === 'ONLINE') {
-        await offline(projectCode, row.id)
+        await offlineTaskSchedule(projectCode, row.id)
       } else {
-        await online(projectCode, row.id)
+        await onlineTaskSchedule(projectCode, row.id)
       }
       await load()
     }
@@ -100,7 +100,7 @@ const TaskTimingList = defineComponent({
               ),
               h(
                 NPopconfirm,
-                { onPositiveClick: async () => { await deleteScheduleById(row.id, projectCode); await load() } },
+                { onPositiveClick: async () => { await deleteTaskSchedule(projectCode, row.id); await load() } },
                 {
                   trigger: () =>
                     h(

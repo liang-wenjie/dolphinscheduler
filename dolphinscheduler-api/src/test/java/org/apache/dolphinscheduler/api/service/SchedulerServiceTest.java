@@ -31,10 +31,13 @@ import org.apache.dolphinscheduler.common.enums.WarningType;
 import org.apache.dolphinscheduler.common.utils.JSONUtils;
 import org.apache.dolphinscheduler.dao.entity.Project;
 import org.apache.dolphinscheduler.dao.entity.Schedule;
+import org.apache.dolphinscheduler.dao.entity.ScheduleTargetType;
+import org.apache.dolphinscheduler.dao.entity.TaskDefinition;
 import org.apache.dolphinscheduler.dao.entity.User;
 import org.apache.dolphinscheduler.dao.entity.WorkflowDefinition;
 import org.apache.dolphinscheduler.dao.repository.ProjectDao;
 import org.apache.dolphinscheduler.dao.repository.ScheduleDao;
+import org.apache.dolphinscheduler.dao.repository.TaskDefinitionDao;
 import org.apache.dolphinscheduler.dao.repository.WorkflowDefinitionDao;
 import org.apache.dolphinscheduler.scheduler.api.SchedulerApi;
 
@@ -71,6 +74,9 @@ public class SchedulerServiceTest extends BaseServiceTestTool {
     private WorkflowDefinitionDao workflowDefinitionDao;
 
     @Mock
+    private TaskDefinitionDao taskDefinitionDao;
+
+    @Mock
     private ProjectService projectService;
 
     @Mock
@@ -92,6 +98,7 @@ public class SchedulerServiceTest extends BaseServiceTestTool {
     private static final long processDefinitionCode = 2L;
     private static final int processDefinitionVersion = 3;
     private static final int scheduleId = 3;
+    private static final long taskDefinitionCode = 5L;
     private static final long environmentCode = 4L;
 
     @BeforeEach
@@ -583,6 +590,135 @@ public class SchedulerServiceTest extends BaseServiceTestTool {
         Mockito.verifyNoInteractions(schedulerApi);
     }
 
+    @Test
+    public void testOnlineTaskScheduleSucceeds() {
+        Schedule schedule = this.getTaskSchedule();
+        schedule.setReleaseState(ReleaseState.OFFLINE);
+        Project project = this.getProject();
+        Mockito.when(projectDao.queryByCode(projectCode)).thenReturn(project);
+        Mockito.when(scheduleDao.queryById(scheduleId)).thenReturn(schedule);
+        Mockito.when(taskDefinitionDao.queryByCode(taskDefinitionCode)).thenReturn(this.getTaskDefinition());
+
+        schedulerService.onlineTaskSchedule(user, projectCode, scheduleId);
+
+        Assertions.assertEquals(ReleaseState.ONLINE, schedule.getReleaseState());
+        Mockito.verify(scheduleDao).updateById(schedule);
+        Mockito.verify(schedulerApi).insertOrUpdateScheduleTask(project.getId(), schedule);
+        Mockito.verifyNoInteractions(workflowDefinitionDao);
+    }
+
+    @Test
+    public void testOfflineTaskScheduleSucceeds() {
+        Schedule schedule = this.getTaskSchedule();
+        schedule.setReleaseState(ReleaseState.ONLINE);
+        Project project = this.getProject();
+        Mockito.when(projectDao.queryByCode(projectCode)).thenReturn(project);
+        Mockito.when(scheduleDao.queryById(scheduleId)).thenReturn(schedule);
+        Mockito.when(taskDefinitionDao.queryByCode(taskDefinitionCode)).thenReturn(this.getTaskDefinition());
+
+        schedulerService.offlineTaskSchedule(user, projectCode, scheduleId);
+
+        Assertions.assertEquals(ReleaseState.OFFLINE, schedule.getReleaseState());
+        Mockito.verify(scheduleDao).updateById(schedule);
+        Mockito.verify(schedulerApi).deleteScheduleTask(project.getId(), scheduleId);
+        Mockito.verifyNoInteractions(workflowDefinitionDao);
+    }
+
+    @Test
+    public void testTaskScheduleRejectsWorkflowSchedule() {
+        Mockito.when(projectDao.queryByCode(projectCode)).thenReturn(this.getProject());
+        Mockito.when(scheduleDao.queryById(scheduleId)).thenReturn(this.getSchedule());
+
+        ServiceException ex = Assertions.assertThrows(ServiceException.class,
+                () -> schedulerService.onlineTaskSchedule(user, projectCode, scheduleId));
+
+        Assertions.assertEquals(Status.SCHEDULE_NOT_EXISTS.getCode(), ex.getCode());
+        Mockito.verify(scheduleDao, Mockito.never()).updateById(Mockito.any());
+        Mockito.verifyNoInteractions(schedulerApi);
+    }
+
+    @Test
+    public void testTaskScheduleRejectsTaskFromAnotherProject() {
+        Schedule schedule = this.getTaskSchedule();
+        TaskDefinition taskDefinition = this.getTaskDefinition();
+        taskDefinition.setProjectCode(2L);
+        Mockito.when(projectDao.queryByCode(projectCode)).thenReturn(this.getProject());
+        Mockito.when(scheduleDao.queryById(scheduleId)).thenReturn(schedule);
+        Mockito.when(taskDefinitionDao.queryByCode(taskDefinitionCode)).thenReturn(taskDefinition);
+
+        ServiceException ex = Assertions.assertThrows(ServiceException.class,
+                () -> schedulerService.onlineTaskSchedule(user, projectCode, scheduleId));
+
+        Assertions.assertEquals(Status.TASK_DEFINE_NOT_EXIST.getCode(), ex.getCode());
+        Mockito.verifyNoInteractions(schedulerApi);
+    }
+
+    @Test
+    public void testUpdateTaskScheduleRejectsOnlineSchedule() {
+        Schedule schedule = this.getTaskSchedule();
+        schedule.setReleaseState(ReleaseState.ONLINE);
+        Mockito.when(projectDao.queryByCode(projectCode)).thenReturn(this.getProject());
+        Mockito.when(scheduleDao.queryById(scheduleId)).thenReturn(schedule);
+        Mockito.when(taskDefinitionDao.queryByCode(taskDefinitionCode)).thenReturn(this.getTaskDefinition());
+
+        ServiceException ex = Assertions.assertThrows(ServiceException.class,
+                () -> schedulerService.updateTaskSchedule(user, projectCode, scheduleId, scheduleExpression(null),
+                        WarningType.NONE, 0, FailureStrategy.CONTINUE, Priority.MEDIUM, "default", "tenantCode",
+                        environmentCode));
+
+        Assertions.assertEquals(Status.SCHEDULE_CRON_ONLINE_FORBID_UPDATE.getCode(), ex.getCode());
+        Mockito.verify(scheduleDao, Mockito.never()).updateById(Mockito.any());
+    }
+
+    @Test
+    public void testUpdateTaskScheduleUpdatesCrontab() {
+        Schedule schedule = this.getTaskSchedule();
+        schedule.setReleaseState(ReleaseState.OFFLINE);
+        Mockito.when(projectDao.queryByCode(projectCode)).thenReturn(this.getProject());
+        Mockito.when(scheduleDao.queryById(scheduleId)).thenReturn(schedule);
+        Mockito.when(taskDefinitionDao.queryByCode(taskDefinitionCode)).thenReturn(this.getTaskDefinition());
+
+        Schedule result = schedulerService.updateTaskSchedule(user, projectCode, scheduleId, scheduleExpression(null),
+                WarningType.NONE, 0, FailureStrategy.CONTINUE, Priority.MEDIUM, "default", "tenantCode",
+                environmentCode);
+
+        Assertions.assertSame(schedule, result);
+        Assertions.assertEquals("0 0 6 * * ? *", schedule.getCrontab());
+        Assertions.assertEquals("tenantCode", schedule.getTenantCode());
+        Mockito.verify(scheduleDao).updateById(schedule);
+        Mockito.verifyNoInteractions(workflowDefinitionDao);
+        Mockito.verifyNoInteractions(schedulerApi);
+    }
+
+    @Test
+    public void testDeleteTaskScheduleRejectsOnlineSchedule() {
+        Schedule schedule = this.getTaskSchedule();
+        schedule.setReleaseState(ReleaseState.ONLINE);
+        Mockito.when(projectDao.queryByCode(projectCode)).thenReturn(this.getProject());
+        Mockito.when(scheduleDao.queryById(scheduleId)).thenReturn(schedule);
+        Mockito.when(taskDefinitionDao.queryByCode(taskDefinitionCode)).thenReturn(this.getTaskDefinition());
+
+        ServiceException ex = Assertions.assertThrows(ServiceException.class,
+                () -> schedulerService.deleteTaskSchedule(user, projectCode, scheduleId));
+
+        Assertions.assertEquals(Status.SCHEDULE_STATE_ONLINE.getCode(), ex.getCode());
+        Mockito.verify(scheduleDao, Mockito.never()).deleteById(Mockito.any());
+    }
+
+    @Test
+    public void testDeleteTaskScheduleSucceedsWhenOffline() {
+        Schedule schedule = this.getTaskSchedule();
+        schedule.setReleaseState(ReleaseState.OFFLINE);
+        Mockito.when(projectDao.queryByCode(projectCode)).thenReturn(this.getProject());
+        Mockito.when(scheduleDao.queryById(scheduleId)).thenReturn(schedule);
+        Mockito.when(taskDefinitionDao.queryByCode(taskDefinitionCode)).thenReturn(this.getTaskDefinition());
+        Mockito.when(scheduleDao.deleteById(scheduleId)).thenReturn(true);
+
+        schedulerService.deleteTaskSchedule(user, projectCode, scheduleId);
+
+        Mockito.verify(scheduleDao).deleteById(scheduleId);
+    }
+
     private Project getProject() {
         Project project = new Project();
         project.setId(1);
@@ -606,6 +742,24 @@ public class SchedulerServiceTest extends BaseServiceTestTool {
         Schedule schedule = new Schedule();
         schedule.setId(scheduleId);
         schedule.setWorkflowDefinitionCode(processDefinitionCode);
+        schedule.setEnvironmentCode(environmentCode);
+        schedule.setUserId(userId);
+        return schedule;
+    }
+
+    private TaskDefinition getTaskDefinition() {
+        TaskDefinition taskDefinition = new TaskDefinition(taskDefinitionCode, 1);
+        taskDefinition.setProjectCode(projectCode);
+        return taskDefinition;
+    }
+
+    private Schedule getTaskSchedule() {
+        Schedule schedule = new Schedule();
+        schedule.setId(scheduleId);
+        schedule.setWorkflowDefinitionCode(0L);
+        schedule.setTaskDefinitionCode(taskDefinitionCode);
+        schedule.setTaskDefinitionVersion(1);
+        schedule.setScheduleTargetType(ScheduleTargetType.TASK);
         schedule.setEnvironmentCode(environmentCode);
         schedule.setUserId(userId);
         return schedule;

@@ -87,6 +87,51 @@ public interface SchedulerService {
                                 Long environmentCode);
 
     /**
+     * Update the cron schedule bound to a standalone task definition.
+     *
+     * @param loginUser             login user
+     * @param projectCode           project code
+     * @param id                    schedule id
+     * @param scheduleExpression    schedule JSON expression
+     * @param warningType           warning type
+     * @param warningGroupId        warning group id
+     * @param failureStrategy       failure strategy
+     * @param workflowInstancePriority execution priority
+     * @param workerGroup           worker group
+     * @param tenantCode            tenant code
+     * @param environmentCode       environment code
+     * @return the updated schedule
+     */
+    Schedule updateTaskSchedule(User loginUser,
+                                long projectCode,
+                                Integer id,
+                                String scheduleExpression,
+                                WarningType warningType,
+                                int warningGroupId,
+                                FailureStrategy failureStrategy,
+                                Priority workflowInstancePriority,
+                                String workerGroup,
+                                String tenantCode,
+                                Long environmentCode);
+
+    /**
+     * Online a schedule that triggers a standalone task definition.
+     *
+     * <p>No workflow is involved, so the workflow release state is not checked.
+     */
+    void onlineTaskSchedule(User loginUser, Long projectCode, Integer schedulerId);
+
+    /**
+     * Offline a schedule that triggers a standalone task definition.
+     */
+    void offlineTaskSchedule(User loginUser, Long projectCode, Integer schedulerId);
+
+    /**
+     * Delete a schedule that triggers a standalone task definition. The schedule must be offline.
+     */
+    void deleteTaskSchedule(User loginUser, Long projectCode, Integer schedulerId);
+
+    /**
      * updateWorkflowInstance schedule
      *
      * @param loginUser login user

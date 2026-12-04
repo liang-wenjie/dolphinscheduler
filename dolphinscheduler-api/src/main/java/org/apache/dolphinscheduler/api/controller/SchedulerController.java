@@ -159,6 +159,107 @@ public class SchedulerController extends BaseController {
     }
 
     /**
+     * Update the cron schedule that triggers a standalone task definition.
+     *
+     * @param loginUser login user
+     * @param projectCode project code
+     * @param id schedule id
+     * @param schedule schedule expression
+     * @param warningType warning type
+     * @param warningGroupId warning group id
+     * @param failureStrategy failure strategy
+     * @param workerGroup worker group
+     * @param tenantCode tenant code
+     * @param environmentCode environment code
+     * @param workflowInstancePriority workflow instance priority
+     * @return the updated schedule
+     */
+    @Operation(summary = "updateTaskSchedule", description = "UPDATE_SCHEDULE_NOTES")
+    @Parameters({
+            @Parameter(name = "id", description = "SCHEDULE_ID", required = true, schema = @Schema(implementation = int.class, example = "100")),
+            @Parameter(name = "schedule", description = "SCHEDULE", schema = @Schema(implementation = String.class, example = "{\"startTime\":\"1996-08-08 00:00:00\",\"endTime\":\"2200-08-08 00:00:00\",\"timezoneId\":\"Asia/Shanghai\",\"crontab\":\"0 0 3 * * ? *\"}")),
+            @Parameter(name = "warningType", description = "WARNING_TYPE", schema = @Schema(implementation = WarningType.class)),
+            @Parameter(name = "warningGroupId", description = "WARNING_GROUP_ID", schema = @Schema(implementation = int.class, example = "100")),
+            @Parameter(name = "failureStrategy", description = "FAILURE_STRATEGY", schema = @Schema(implementation = FailureStrategy.class)),
+            @Parameter(name = "workerGroup", description = "WORKER_GROUP", schema = @Schema(implementation = String.class, example = "default")),
+            @Parameter(name = "tenantCode", description = "TENANT_CODE", schema = @Schema(implementation = String.class, example = "default")),
+            @Parameter(name = "environmentCode", description = "ENVIRONMENT_CODE", schema = @Schema(implementation = long.class, example = "-1")),
+            @Parameter(name = "workflowInstancePriority", description = "WORKFLOW_INSTANCE_PRIORITY", schema = @Schema(implementation = Priority.class)),
+    })
+    @PutMapping("/task-definition/{id}")
+    @ResponseStatus(HttpStatus.OK)
+    @ApiException(UPDATE_SCHEDULE_ERROR)
+    @OperatorLog(auditType = AuditType.SCHEDULE_UPDATE)
+    public Result<Schedule> updateTaskSchedule(@Parameter(hidden = true) @RequestAttribute(value = SESSION_USER) User loginUser,
+                                               @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true) @PathVariable long projectCode,
+                                               @PathVariable(value = "id") Integer id,
+                                               @RequestParam(value = "schedule") String schedule,
+                                               @RequestParam(value = "warningType", required = false, defaultValue = DEFAULT_WARNING_TYPE) WarningType warningType,
+                                               @RequestParam(value = "warningGroupId", required = false, defaultValue = DEFAULT_NOTIFY_GROUP_ID) int warningGroupId,
+                                               @RequestParam(value = "failureStrategy", required = false, defaultValue = DEFAULT_FAILURE_POLICY) FailureStrategy failureStrategy,
+                                               @RequestParam(value = "workerGroup", required = false, defaultValue = "default") String workerGroup,
+                                               @RequestParam(value = "tenantCode", required = false, defaultValue = "default") String tenantCode,
+                                               @RequestParam(value = "environmentCode", required = false, defaultValue = "-1") Long environmentCode,
+                                               @RequestParam(value = "workflowInstancePriority", required = false, defaultValue = DEFAULT_WORKFLOW_INSTANCE_PRIORITY) Priority workflowInstancePriority) {
+        return Result.success(schedulerService.updateTaskSchedule(loginUser, projectCode, id, schedule, warningType,
+                warningGroupId, failureStrategy, workflowInstancePriority, workerGroup, tenantCode, environmentCode));
+    }
+
+    /**
+     * Online the cron schedule that triggers a standalone task definition.
+     */
+    @Operation(summary = "onlineTaskSchedule", description = "ONLINE_SCHEDULE_NOTES")
+    @Parameters({
+            @Parameter(name = "id", description = "SCHEDULE_ID", required = true, schema = @Schema(implementation = int.class, example = "100"))
+    })
+    @PostMapping("/task-definition/{id}/online")
+    @ResponseStatus(HttpStatus.OK)
+    @ApiException(PUBLISH_SCHEDULE_ONLINE_ERROR)
+    @OperatorLog(auditType = AuditType.SCHEDULE_ONLINE)
+    public Result<Boolean> onlineTaskSchedule(@Parameter(hidden = true) @RequestAttribute(value = SESSION_USER) User loginUser,
+                                              @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true) @PathVariable long projectCode,
+                                              @PathVariable("id") Integer id) {
+        schedulerService.onlineTaskSchedule(loginUser, projectCode, id);
+        return Result.success(true);
+    }
+
+    /**
+     * Offline the cron schedule that triggers a standalone task definition.
+     */
+    @Operation(summary = "offlineTaskSchedule", description = "OFFLINE_SCHEDULE_NOTES")
+    @Parameters({
+            @Parameter(name = "id", description = "SCHEDULE_ID", required = true, schema = @Schema(implementation = int.class, example = "100"))
+    })
+    @PostMapping("/task-definition/{id}/offline")
+    @ResponseStatus(HttpStatus.OK)
+    @ApiException(OFFLINE_SCHEDULE_ERROR)
+    @OperatorLog(auditType = AuditType.SCHEDULE_OFFLINE)
+    public Result<Boolean> offlineTaskSchedule(@Parameter(hidden = true) @RequestAttribute(value = SESSION_USER) User loginUser,
+                                               @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true) @PathVariable long projectCode,
+                                               @PathVariable("id") Integer id) {
+        schedulerService.offlineTaskSchedule(loginUser, projectCode, id);
+        return Result.success(true);
+    }
+
+    /**
+     * Delete the cron schedule that triggers a standalone task definition.
+     */
+    @Operation(summary = "deleteTaskSchedule", description = "DELETE_SCHEDULE_BY_ID_NOTES")
+    @Parameters({
+            @Parameter(name = "id", description = "SCHEDULE_ID", required = true, schema = @Schema(implementation = int.class, example = "100"))
+    })
+    @DeleteMapping("/task-definition/{id}")
+    @ResponseStatus(HttpStatus.OK)
+    @ApiException(DELETE_SCHEDULE_BY_ID_ERROR)
+    @OperatorLog(auditType = AuditType.SCHEDULE_DELETE)
+    public Result deleteTaskSchedule(@Parameter(hidden = true) @RequestAttribute(value = SESSION_USER) User loginUser,
+                                     @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true) @PathVariable long projectCode,
+                                     @PathVariable("id") Integer id) {
+        schedulerService.deleteTaskSchedule(loginUser, projectCode, id);
+        return Result.success();
+    }
+
+    /**
      * updateWorkflowInstance schedule
      *
      * @param loginUser login user

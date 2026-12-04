@@ -289,6 +289,131 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
         return scheduleDao.queryById(scheduleObj.getId());
     }
 
+    @Override
+    @Transactional
+    public Schedule updateTaskSchedule(User loginUser,
+                                       long projectCode,
+                                       Integer id,
+                                       String scheduleExpression,
+                                       WarningType warningType,
+                                       int warningGroupId,
+                                       FailureStrategy failureStrategy,
+                                       Priority workflowInstancePriority,
+                                       String workerGroup,
+                                       String tenantCode,
+                                       Long environmentCode) {
+        final Project project = projectDao.queryByCode(projectCode);
+        projectService.checkHasProjectWritePermissionThrowException(loginUser, project);
+
+        final Schedule schedule = queryTaskScheduleOrThrow(id, projectCode);
+        if (ReleaseState.ONLINE == schedule.getReleaseState()) {
+            log.warn("Task schedule can not be updated due to schedule is {}, scheduleId:{}.",
+                    ReleaseState.ONLINE.getDescp(), schedule.getId());
+            throw new ServiceException(Status.SCHEDULE_CRON_ONLINE_FORBID_UPDATE);
+        }
+
+        tenantExistValidator.validate(tenantCode);
+        schedule.setTenantCode(tenantCode);
+
+        if (StringUtils.isNotEmpty(scheduleExpression)) {
+            applyScheduleExpression(schedule, scheduleExpression);
+        }
+        if (warningType != null) {
+            schedule.setWarningType(warningType);
+        }
+        schedule.setWarningGroupId(warningGroupId);
+        if (failureStrategy != null) {
+            schedule.setFailureStrategy(failureStrategy);
+        }
+        schedule.setWorkerGroup(workerGroup);
+        schedule.setEnvironmentCode(environmentCode);
+        schedule.setWorkflowInstancePriority(workflowInstancePriority);
+        schedule.setUpdateTime(new Date());
+        scheduleDao.updateById(schedule);
+
+        log.info("Task schedule update complete, projectCode:{}, taskDefinitionCode:{}, scheduleId:{}.",
+                projectCode, schedule.getTaskDefinitionCode(), schedule.getId());
+        return schedule;
+    }
+
+    @Override
+    @Transactional
+    public void onlineTaskSchedule(User loginUser, Long projectCode, Integer schedulerId) {
+        final Project project = projectDao.queryByCode(projectCode);
+        projectService.checkHasProjectWritePermissionThrowException(loginUser, project);
+
+        final Schedule schedule = queryTaskScheduleOrThrow(schedulerId, projectCode);
+        if (ReleaseState.ONLINE == schedule.getReleaseState()) {
+            log.debug("The task schedule is already online, scheduleId:{}.", schedule.getId());
+            return;
+        }
+        schedule.setReleaseState(ReleaseState.ONLINE);
+        schedule.setUpdateTime(new Date());
+        scheduleDao.updateById(schedule);
+
+        schedulerApi.insertOrUpdateScheduleTask(project.getId(), schedule);
+        log.info("Task schedule online complete, projectCode:{}, taskDefinitionCode:{}, scheduleId:{}.",
+                projectCode, schedule.getTaskDefinitionCode(), schedule.getId());
+    }
+
+    @Override
+    @Transactional
+    public void offlineTaskSchedule(User loginUser, Long projectCode, Integer schedulerId) {
+        final Project project = projectDao.queryByCode(projectCode);
+        projectService.checkHasProjectWritePermissionThrowException(loginUser, project);
+
+        final Schedule schedule = queryTaskScheduleOrThrow(schedulerId, projectCode);
+        if (ReleaseState.OFFLINE == schedule.getReleaseState()) {
+            log.debug("The task schedule is already offline, scheduleId:{}.", schedule.getId());
+            return;
+        }
+        schedule.setReleaseState(ReleaseState.OFFLINE);
+        schedule.setUpdateTime(new Date());
+        scheduleDao.updateById(schedule);
+
+        schedulerApi.deleteScheduleTask(project.getId(), schedule.getId());
+        log.info("Task schedule offline complete, projectCode:{}, taskDefinitionCode:{}, scheduleId:{}.",
+                projectCode, schedule.getTaskDefinitionCode(), schedule.getId());
+    }
+
+    @Override
+    @Transactional
+    public void deleteTaskSchedule(User loginUser, Long projectCode, Integer schedulerId) {
+        final Project project = projectDao.queryByCode(projectCode);
+        projectService.checkHasProjectWritePermissionThrowException(loginUser, project);
+
+        final Schedule schedule = queryTaskScheduleOrThrow(schedulerId, projectCode);
+        if (ReleaseState.ONLINE == schedule.getReleaseState()) {
+            throw new ServiceException(Status.SCHEDULE_STATE_ONLINE, schedulerId);
+        }
+        if (loginUser.getId() != schedule.getUserId() && loginUser.getUserType() != UserType.ADMIN_USER) {
+            throw new ServiceException(Status.USER_NO_OPERATION_PERM);
+        }
+        if (!scheduleDao.deleteById(schedulerId)) {
+            throw new ServiceException(Status.DELETE_SCHEDULE_BY_ID_ERROR);
+        }
+        log.info("Task schedule delete complete, projectCode:{}, taskDefinitionCode:{}, scheduleId:{}.",
+                projectCode, schedule.getTaskDefinitionCode(), schedulerId);
+    }
+
+    /**
+     * Load a schedule and verify that it targets a standalone task definition of the given project.
+     */
+    private Schedule queryTaskScheduleOrThrow(Integer scheduleId, long projectCode) {
+        final Schedule schedule = scheduleId == null ? null : scheduleDao.queryById(scheduleId);
+        if (schedule == null || schedule.getScheduleTargetType() != ScheduleTargetType.TASK) {
+            throw new ServiceException(Status.SCHEDULE_NOT_EXISTS, scheduleId);
+        }
+        final Long taskDefinitionCode = schedule.getTaskDefinitionCode();
+        final TaskDefinition taskDefinition = taskDefinitionCode == null
+                ? null
+                : taskDefinitionDao.queryByCode(taskDefinitionCode);
+        if (taskDefinition == null || taskDefinition.getProjectCode() != projectCode) {
+            throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, String.valueOf(taskDefinitionCode));
+        }
+        return schedule;
+    }
+
     protected void projectPermCheckByWorkflowCode(User loginUser, long workflowDefinitionCode) {
         WorkflowDefinition workflowDefinition = workflowDefinitionDao.queryByCode(workflowDefinitionCode).orElse(null);
         if (workflowDefinition == null) {
@@ -697,43 +822,7 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
 
         // updateWorkflowInstance param
         if (!StringUtils.isEmpty(scheduleExpression)) {
-            ScheduleParam scheduleParam = JSONUtils.parseObject(scheduleExpression, ScheduleParam.class);
-            if (scheduleParam == null) {
-                log.warn("Parameter scheduleExpression is invalid, so parse cron error.");
-                throw new ServiceException(Status.PARSE_TO_CRON_EXPRESSION_ERROR);
-            }
-            if (DateUtils.differSec(scheduleParam.getStartTime(), scheduleParam.getEndTime()) == 0) {
-                log.warn("The start time must not be the same as the end or time can not be null.");
-                throw new ServiceException(Status.SCHEDULE_START_TIME_END_TIME_SAME);
-            }
-            if (scheduleParam.getStartTime().getTime() > scheduleParam.getEndTime().getTime()) {
-                log.warn("The start time must smaller than end time");
-                throw new ServiceException(Status.START_TIME_BIGGER_THAN_END_TIME_ERROR);
-            }
-
-            schedule.setStartTime(scheduleParam.getStartTime());
-            schedule.setEndTime(scheduleParam.getEndTime());
-            ScheduleTriggerType effectiveTriggerType = schedule.getTriggerType() == null
-                    ? ScheduleTriggerType.CRON
-                    : schedule.getTriggerType();
-            if (scheduleParam.isTriggerTypeSet() && scheduleParam.getTriggerType() != null) {
-                effectiveTriggerType = scheduleParam.getTriggerType();
-            }
-            if (!isValidScheduleExpression(scheduleParam, effectiveTriggerType)) {
-                log.error("Schedule expression validation failure, triggerType:{}, expression:{}.",
-                        effectiveTriggerType, scheduleParam.getCrontab());
-                throw new ServiceException(Status.SCHEDULE_CRON_CHECK_FAILED, scheduleParam.getCrontab());
-            }
-            schedule.setCrontab(scheduleParam.getCrontab());
-            validateMissedFirePolicy(scheduleParam);
-            validateTriggerType(scheduleParam);
-            if (scheduleParam.isMissedFirePolicySet() && scheduleParam.getMissedFirePolicy() != null) {
-                schedule.setMissedFirePolicy(scheduleParam.getMissedFirePolicy());
-            }
-            if (scheduleParam.isTriggerTypeSet() && scheduleParam.getTriggerType() != null) {
-                schedule.setTriggerType(scheduleParam.getTriggerType());
-            }
-            schedule.setTimezoneId(scheduleParam.getTimezoneId());
+            applyScheduleExpression(schedule, scheduleExpression);
         }
 
         if (warningType != null) {
@@ -759,6 +848,49 @@ public class SchedulerServiceImpl extends BaseServiceImpl implements SchedulerSe
         log.info("Schedule update complete, projectCode:{}, workflowDefinitionCode:{}, scheduleId:{}.",
                 workflowDefinition.getProjectCode(), workflowDefinition.getCode(), schedule.getId());
         return schedule;
+    }
+
+    /**
+     * Parse and apply a schedule expression (cron / interval) to the given schedule.
+     */
+    private void applyScheduleExpression(Schedule schedule, String scheduleExpression) {
+        ScheduleParam scheduleParam = JSONUtils.parseObject(scheduleExpression, ScheduleParam.class);
+        if (scheduleParam == null) {
+            log.warn("Parameter scheduleExpression is invalid, so parse cron error.");
+            throw new ServiceException(Status.PARSE_TO_CRON_EXPRESSION_ERROR);
+        }
+        if (DateUtils.differSec(scheduleParam.getStartTime(), scheduleParam.getEndTime()) == 0) {
+            log.warn("The start time must not be the same as the end or time can not be null.");
+            throw new ServiceException(Status.SCHEDULE_START_TIME_END_TIME_SAME);
+        }
+        if (scheduleParam.getStartTime().getTime() > scheduleParam.getEndTime().getTime()) {
+            log.warn("The start time must smaller than end time");
+            throw new ServiceException(Status.START_TIME_BIGGER_THAN_END_TIME_ERROR);
+        }
+
+        schedule.setStartTime(scheduleParam.getStartTime());
+        schedule.setEndTime(scheduleParam.getEndTime());
+        ScheduleTriggerType effectiveTriggerType = schedule.getTriggerType() == null
+                ? ScheduleTriggerType.CRON
+                : schedule.getTriggerType();
+        if (scheduleParam.isTriggerTypeSet() && scheduleParam.getTriggerType() != null) {
+            effectiveTriggerType = scheduleParam.getTriggerType();
+        }
+        if (!isValidScheduleExpression(scheduleParam, effectiveTriggerType)) {
+            log.error("Schedule expression validation failure, triggerType:{}, expression:{}.",
+                    effectiveTriggerType, scheduleParam.getCrontab());
+            throw new ServiceException(Status.SCHEDULE_CRON_CHECK_FAILED, scheduleParam.getCrontab());
+        }
+        schedule.setCrontab(scheduleParam.getCrontab());
+        validateMissedFirePolicy(scheduleParam);
+        validateTriggerType(scheduleParam);
+        if (scheduleParam.isMissedFirePolicySet() && scheduleParam.getMissedFirePolicy() != null) {
+            schedule.setMissedFirePolicy(scheduleParam.getMissedFirePolicy());
+        }
+        if (scheduleParam.isTriggerTypeSet() && scheduleParam.getTriggerType() != null) {
+            schedule.setTriggerType(scheduleParam.getTriggerType());
+        }
+        schedule.setTimezoneId(scheduleParam.getTimezoneId());
     }
 
     private void validateMissedFirePolicy(ScheduleParam scheduleParam) {

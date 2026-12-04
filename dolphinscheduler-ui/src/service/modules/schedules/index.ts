@@ -74,6 +74,51 @@ export function queryTaskSchedules(projectCode: number): any {
   })
 }
 
+/**
+ * Update the cron schedule bound to a standalone task definition.
+ */
+export function updateTaskSchedule(
+  projectCode: number,
+  id: number,
+  data: CreateTaskScheduleReq
+): any {
+  return axios({
+    url: `/projects/${projectCode}/schedules/task-definition/${id}`,
+    method: 'put',
+    params: data
+  })
+}
+
+/**
+ * Online the cron schedule bound to a standalone task definition.
+ */
+export function onlineTaskSchedule(projectCode: number, id: number): any {
+  return axios({
+    url: `/projects/${projectCode}/schedules/task-definition/${id}/online`,
+    method: 'post'
+  })
+}
+
+/**
+ * Offline the cron schedule bound to a standalone task definition.
+ */
+export function offlineTaskSchedule(projectCode: number, id: number): any {
+  return axios({
+    url: `/projects/${projectCode}/schedules/task-definition/${id}/offline`,
+    method: 'post'
+  })
+}
+
+/**
+ * Delete the cron schedule bound to a standalone task definition.
+ */
+export function deleteTaskSchedule(projectCode: number, id: number): any {
+  return axios({
+    url: `/projects/${projectCode}/schedules/task-definition/${id}`,
+    method: 'delete'
+  })
+}
+
 export function queryScheduleList(projectCode: ProjectCodeReq): any {
   return axios({
     url: `/projects/${projectCode}/schedules/list`,

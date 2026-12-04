@@ -27,8 +27,13 @@ import {
   NTag,
   NTooltip
 } from 'naive-ui'
-import { DeleteOutlined } from '@vicons/antd'
+import {
+  ArrowDownOutlined,
+  ArrowUpOutlined,
+  DeleteOutlined
+} from '@vicons/antd'
 import Card from '@/components/card'
+import { COLUMN_WIDTH_CONFIG } from '@/common/column-width-config'
 import {
   queryTaskSchedules,
   deleteTaskSchedule,
@@ -70,19 +75,19 @@ const TaskTimingList = defineComponent({
     const columns = [
       { title: '#', key: 'index', render: (_: any, i: number) => i + 1, width: 60 },
       { title: t('project.task.task_name'), key: 'taskDefinitionName', minWidth: 160 },
-      { title: t('project.task.task_type'), key: 'taskDefinitionType', width: 120 },
+      { title: t('project.task.task_type'), key: 'taskDefinitionType', ...COLUMN_WIDTH_CONFIG['type'] },
       { title: t('project.workflow.crontab'), key: 'crontab', minWidth: 140 },
       { title: t('project.workflow.schedule_start_time'), key: 'startTime', minWidth: 160 },
       { title: t('project.workflow.schedule_end_time'), key: 'endTime', minWidth: 160 },
       {
         title: t('project.workflow.status'),
         key: 'releaseState',
-        width: 100,
+        ...COLUMN_WIDTH_CONFIG['state'],
         render: (row: any) =>
           h(
             NTag,
-            { type: row.releaseState === 'ONLINE' ? 'info' : 'error', size: 'small' },
-            () => (row.releaseState === 'ONLINE' ? t('project.task.online') : t('project.task.offline'))
+            { type: row.releaseState === 'ONLINE' ? 'success' : 'warning', size: 'small' },
+            () => (row.releaseState === 'ONLINE' ? t('project.workflow.up_line') : t('project.workflow.down_line'))
           )
       },
       { title: t('project.workflow.worker_group'), key: 'workerGroup', width: 120 },
@@ -90,14 +95,33 @@ const TaskTimingList = defineComponent({
       {
         title: t('project.task.operation'),
         key: 'operation',
-        width: 160,
+        ...COLUMN_WIDTH_CONFIG['operation'](2),
         render: (row: any) =>
           h(NSpace, null, {
             default: () => [
               h(
-                NButton,
-                { size: 'small', text: true, type: 'primary', onClick: () => changeState(row) },
-                () => (row.releaseState === 'ONLINE' ? t('project.workflow.schedule_offline') : t('project.workflow.schedule_online'))
+                NTooltip,
+                {},
+                {
+                  trigger: () =>
+                    h(
+                      NButton,
+                      {
+                        circle: true,
+                        size: 'small',
+                        type: row.releaseState === 'ONLINE' ? 'error' : 'warning',
+                        onClick: () => changeState(row)
+                      },
+                      {
+                        icon: () =>
+                          h(row.releaseState === 'ONLINE' ? ArrowDownOutlined : ArrowUpOutlined)
+                      }
+                    ),
+                  default: () =>
+                    row.releaseState === 'ONLINE'
+                      ? t('project.workflow.down_line')
+                      : t('project.workflow.up_line')
+                }
               ),
               h(
                 NPopconfirm,
@@ -109,9 +133,11 @@ const TaskTimingList = defineComponent({
                       {},
                       {
                         trigger: () =>
-                          h(NButton, { size: 'small', text: true, type: 'error' }, {
-                            icon: () => h(NIcon, null, { default: () => h(DeleteOutlined) })
-                          }),
+                          h(
+                            NButton,
+                            { circle: true, size: 'small', type: 'error', disabled: row.releaseState === 'ONLINE' },
+                            { icon: () => h(NIcon, null, { default: () => h(DeleteOutlined) }) }
+                          ),
                         default: () => t('project.task.delete')
                       }
                     ),

@@ -274,6 +274,8 @@ export default {
     timing_task_required: '请选择任务',
     timing_end_time_invalid: '结束时间必须晚于开始时间',
     timing_task_scheduled: '已创建定时',
+    timing_name: '定时名称',
+    timing_name_placeholder: '默认与任务名称一致',
     operating_environment: '运行环境',
     cancel_full_screen: '取消全屏',
     enter_full_screen: '全屏',

@@ -67,6 +67,7 @@ const TaskScheduleModal = defineComponent({
 
     const saving = ref(false)
     const form = ref({
+      name: '',
       taskCode: null as number | null,
       startEndTime: [] as number[],
       crontab: '0 0 12 * * ? *',
@@ -97,6 +98,7 @@ const TaskScheduleModal = defineComponent({
       previewResult.value = []
       if (row.id) {
         form.value = {
+          name: row.name || '',
           taskCode: row.taskDefinitionCode,
           startEndTime: [toTimestamp(row.startTime), toTimestamp(row.endTime)],
           crontab: row.crontab,
@@ -113,6 +115,7 @@ const TaskScheduleModal = defineComponent({
       }
       const now = Date.now()
       form.value = {
+        name: '',
         taskCode: null,
         startEndTime: [now, now + 7 * 24 * 3600 * 1000],
         crontab: '0 0 12 * * ? *',
@@ -184,6 +187,7 @@ const TaskScheduleModal = defineComponent({
 
     const params = () => ({
       schedule: buildScheduleJson(),
+      name: form.value.name.trim(),
       warningType: form.value.warningType,
       warningGroupId: form.value.warningGroupId || 0,
       failureStrategy: form.value.failureStrategy,
@@ -296,6 +300,14 @@ const TaskScheduleModal = defineComponent({
         confirmLoading={this.saving}
       >
         <NForm label-placement='left' label-width='130'>
+          <NFormItem label={t('project.task.timing_name')}>
+            <NInput
+              v-model:value={this.form.name}
+              clearable
+              maxlength={255}
+              placeholder={t('project.task.timing_name_placeholder')}
+            />
+          </NFormItem>
           <NFormItem label={t('project.task.task_name')}>
             <NSelect
               v-model:value={this.form.taskCode}

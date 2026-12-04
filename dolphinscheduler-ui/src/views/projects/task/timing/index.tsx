@@ -82,7 +82,7 @@ const TaskTimingList = defineComponent({
       const kw = keyword.value.trim().toLowerCase()
       if (!kw) return rows.value
       return rows.value.filter((row: any) =>
-        [row.taskDefinitionName, row.taskDefinitionType, row.crontab]
+        [row.name, row.taskDefinitionName, row.taskDefinitionType, row.crontab]
           .filter(Boolean)
           .some((value) => String(value).toLowerCase().includes(kw))
       )
@@ -156,6 +156,12 @@ const TaskTimingList = defineComponent({
 
     const columns = [
       { title: '#', key: 'index', render: (_: any, i: number) => (page.value - 1) * pageSize.value + i + 1, width: 60 },
+      {
+        title: t('project.task.timing_name'),
+        key: 'name',
+        minWidth: 160,
+        render: (row: any) => row.name || row.taskDefinitionName || '-'
+      },
       { title: t('project.task.task_name'), key: 'taskDefinitionName', minWidth: 160 },
       { title: t('project.task.task_type'), key: 'taskDefinitionType', ...COLUMN_WIDTH_CONFIG['type'] },
       { title: t('project.workflow.crontab'), key: 'crontab', minWidth: 140 },

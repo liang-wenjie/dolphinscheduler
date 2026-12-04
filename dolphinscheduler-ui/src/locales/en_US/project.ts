@@ -279,6 +279,8 @@ export default {
     timing_task_required: 'Please select a task',
     timing_end_time_invalid: 'The end time must be later than the start time',
     timing_task_scheduled: 'Timing created',
+    timing_name: 'Timing name',
+    timing_name_placeholder: 'Defaults to the task name',
     operating_environment: 'Operating Environment',
     cancel_full_screen: 'Cancel full screen',
     enter_full_screen: 'Enter full screen',

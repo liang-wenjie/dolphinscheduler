@@ -74,8 +74,13 @@ public class CommandServiceImpl implements CommandService {
         if (command == null) {
             return result;
         }
-        // add command timezone
-        Schedule schedule = scheduleMapper.queryByWorkflowDefinitionCode(command.getWorkflowDefinitionCode());
+        // add command timezone. A standalone task command (RUN_TASK_ONLY) has no workflow
+        // definition (code 0), and task-bound schedules are also stored with
+        // workflow_definition_code=0. Querying by code 0 would match multiple task schedules
+        // and the selectOne would throw, so skip the timezone lookup for standalone commands.
+        Schedule schedule = command.getWorkflowDefinitionCode() > 0
+                ? scheduleMapper.queryByWorkflowDefinitionCode(command.getWorkflowDefinitionCode())
+                : null;
         if (schedule != null) {
             Map<String, String> commandParams =
                     StringUtils.isNotBlank(command.getCommandParam()) ? JSONUtils.toMap(command.getCommandParam())

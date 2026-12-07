@@ -271,6 +271,7 @@ export default {
     on_line: 'Online',
     test: 'Test',
     run_standalone: 'Run Test',
+    run: 'Run',
     run_standalone_tip: 'Run this task standalone, without a workflow',
     run_success: 'Run submitted',
     task_timing: 'Task Timing',

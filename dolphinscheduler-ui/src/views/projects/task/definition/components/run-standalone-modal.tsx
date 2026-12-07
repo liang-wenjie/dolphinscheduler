@@ -17,16 +17,8 @@
 
 import { defineComponent, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  NButton,
-  NForm,
-  NFormItem,
-  NInput,
-  NModal,
-  NSelect,
-  NSpace,
-  NSpin
-} from 'naive-ui'
+import { NForm, NFormItem, NInput, NSelect, NSpin } from 'naive-ui'
+import Modal from '@/components/modal'
 import { useRoute } from 'vue-router'
 import { runTaskDefinition } from '@/service/modules/task-definition'
 import { queryAllWorkerGroups } from '@/service/modules/worker-groups'
@@ -126,12 +118,13 @@ const RunStandaloneModal = defineComponent({
     } = this
 
     return (
-      <NModal
+      <Modal
         show={this.show}
         title={t('project.task.run_standalone')}
-        preset='card'
-        style={{ width: '520px' }}
-        onUpdateShow={(show: boolean) => !show && this.$emit('cancel')}
+        confirmText={t('project.task.execute')}
+        confirmLoading={submitting}
+        onConfirm={handleConfirm}
+        onCancel={() => this.$emit('cancel')}
       >
         <NSpin show={loading}>
           <NForm label-placement='left' label-width='100'>
@@ -156,17 +149,7 @@ const RunStandaloneModal = defineComponent({
             </NFormItem>
           </NForm>
         </NSpin>
-        <template slot='footer'>
-          <NSpace justify='end'>
-            <NButton onClick={() => this.$emit('cancel')}>
-              {t('project.task.cancel')}
-            </NButton>
-            <NButton type='primary' loading={submitting} onClick={handleConfirm}>
-              {t('project.task.confirm')}
-            </NButton>
-          </NSpace>
-        </template>
-      </NModal>
+      </Modal>
     )
   }
 })

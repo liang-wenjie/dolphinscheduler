@@ -50,7 +50,7 @@ export function runTaskDefinition(
   data: TaskRunReq
 ): any {
   return axios({
-    url: `/projects/${projectCode}/task-definition/${code}/run`,
+    url: `/projects/${projectCode}/executors/task-definition/${code}/run`,
     method: 'post',
     params: data
   })

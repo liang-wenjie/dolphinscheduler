@@ -113,6 +113,22 @@ const BatchTaskDefinition = defineComponent({
       }
     }
 
+    const onTaskRun = async (data: any) => {
+      const taskVersion = data.taskVersion ?? data.version
+      const workerGroup = data.workerGroup
+      let taskCode = data.code
+      if (!taskCode) {
+        // The create dialog has no task code yet: save the definition first,
+        // then run the definition that was just created.
+        taskCode = await onTaskSave(data)
+        if (!taskCode) return
+        onTaskCancel()
+        onRefresh()
+      }
+      variables.row = { taskCode, taskVersion, workerGroup }
+      variables.showRunModalRef = true
+    }
+
     const trim = getCurrentInstance()?.appContext.config.globalProperties.trim
     onMounted(() => {
       createColumns(variables)
@@ -136,6 +152,7 @@ const BatchTaskDefinition = defineComponent({
       onCreate,
       onTaskSubmit,
       onTaskCancel,
+      onTaskRun,
       onRunCancel,
       onTimingCancel,
       projectCode,
@@ -233,10 +250,12 @@ const BatchTaskDefinition = defineComponent({
           data={this.taskData}
           onSubmit={this.onTaskSubmit}
           onCancel={this.onTaskCancel}
+          onRun={this.onTaskRun}
           projectCode={this.projectCode}
           from={1}
           readonly={this.taskReadonly}
           saving={this.taskSaving}
+          showRun
         />
         <DependenciesModal
           v-model:show={this.dependenciesData.showRef}

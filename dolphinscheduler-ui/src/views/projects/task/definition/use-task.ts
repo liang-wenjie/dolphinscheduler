@@ -20,7 +20,6 @@ import {
   updateTask,
   genTaskCodeList,
   save,
-  saveSingle,
   queryTaskDefinitionByCode,
   updateWithUpstream
 } from '@/service/modules/task-definition'
@@ -62,8 +61,10 @@ export function useTask(projectCode: number) {
   const onToggleShow = (show: boolean) => {
     task.taskShow = show
   }
-  const onTaskSave = async (data: INodeData) => {
-    if (task.taskSaving) return
+  // Returns the task definition code on success (so callers can act on the
+  // definition right away, e.g. save and then run) and false on failure.
+  const onTaskSave = async (data: INodeData): Promise<number | false> => {
+    if (task.taskSaving) return false
     task.taskSaving = true
     try {
       if (data.id) {
@@ -73,19 +74,24 @@ export function useTask(projectCode: number) {
             data.code,
             formatParams({ ...data, code: data.code }, false)
           ))
+        task.taskSaving = false
+        return data.code || false
       } else {
         const taskCode = await getTaskCode()
         // A standalone task definition is created without any workflow. The
         // legacy saveSingle endpoint is kept for workflow-bound callers.
         const params = formatData({ ...data, code: taskCode })
+        // The create endpoint parses taskDefinitionJson as a list, so the single
+        // task has to be wrapped in an array.
         await save(
-          { taskDefinitionJson: JSON.stringify(params.taskDefinitionJsonObj) },
+          {
+            taskDefinitionJson: JSON.stringify([params.taskDefinitionJsonObj])
+          },
           { projectCode }
         )
+        task.taskSaving = false
+        return taskCode
       }
-
-      task.taskSaving = false
-      return true
     } catch (err) {
       task.taskSaving = false
       return false

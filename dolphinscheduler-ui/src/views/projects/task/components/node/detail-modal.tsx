@@ -37,7 +37,7 @@ import {
   QuestionCircleTwotone,
   BranchesOutlined
 } from '@vicons/antd'
-import { NIcon } from 'naive-ui'
+import { NIcon, NButton } from 'naive-ui'
 import { TASK_TYPES_MAP } from '../../constants/task-type'
 import { Router, useRouter } from 'vue-router'
 import { querySubWorkflowInstanceByTaskCode } from '@/service/modules/workflow-instances'
@@ -86,13 +86,17 @@ const props = {
   saving: {
     type: Boolean,
     default: false
+  },
+  showRun: {
+    type: Boolean,
+    default: false
   }
 }
 
 const NodeDetailModal = defineComponent({
   name: 'NodeDetailModal',
   props,
-  emits: ['cancel', 'submit', 'viewLog'],
+  emits: ['cancel', 'submit', 'viewLog', 'run'],
   setup(props, { emit }) {
     const { t, locale } = useI18n()
     const router: Router = useRouter()
@@ -112,6 +116,20 @@ const NodeDetailModal = defineComponent({
     const onCancel = () => {
       emit('cancel')
     }
+
+    const onRun = async () => {
+      try {
+        await detailRef.value.value.validate()
+      } catch (err) {
+        return
+      }
+      emit('run', detailRef.value.value.getValues())
+    }
+
+    // The run button is shown in both the create and the edit dialog. A task
+    // definition is not created until it is saved, so the create flow saves the
+    // form values first and then runs the created definition.
+    const runButtonVisible = computed(() => props.showRun)
 
     const headerLinks = ref([] as any)
     const projectPreferences = ref({} as any)
@@ -279,11 +297,29 @@ const NodeDetailModal = defineComponent({
         onCancel={onCancel}
         headerLinks={headerLinks}
       >
-        <Detail
-          ref={detailRef}
-          onTaskTypeChange={onTaskTypeChange}
-          key={props.data.taskType}
-        />
+        {{
+          default: () => (
+            <Detail
+              ref={detailRef}
+              onTaskTypeChange={onTaskTypeChange}
+              key={props.data.taskType}
+            />
+          ),
+          'btn-middle': () =>
+            runButtonVisible.value ? (
+              <NButton
+                secondary
+                size='small'
+                type='info'
+                disabled={['CONDITIONS', 'SWITCH'].includes(
+                  props.data?.taskType || ''
+                )}
+                onClick={onRun}
+              >
+                {t('project.task.run')}
+              </NButton>
+            ) : null
+        }}
       </Modal>
     )
   }

@@ -18,7 +18,7 @@
 import { defineComponent, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { format, parse } from 'date-fns'
+import { format } from 'date-fns'
 import {
   NButton,
   NDatePicker,
@@ -26,14 +26,16 @@ import {
   NFormItem,
   NInput,
   NInputGroup,
-  NModal,
   NPopover,
   NSelect,
-  NSpace
+  NSpin
 } from 'naive-ui'
+import Modal from '@/components/modal'
 import Crontab from '@/components/crontab'
 import { createTaskSchedule } from '@/service/modules/schedules'
 import { previewSchedule } from '@/service/modules/schedules'
+import { queryAllWorkerGroups } from '@/service/modules/worker-groups'
+import { queryTenantList } from '@/service/modules/tenants'
 
 /**
  * A dialog to create a cron schedule for a standalone task definition.
@@ -51,6 +53,9 @@ const TaskTimingModal = defineComponent({
     const projectCode = Number(route.params.projectCode)
 
     const saving = ref(false)
+    const loading = ref(false)
+    const workerGroups = ref<any[]>([])
+    const tenants = ref<any[]>([])
     const form = ref({
       startEndTime: [Date.now(), Date.now() + 7 * 24 * 3600 * 1000] as number[],
       crontab: '0 0 12 * * ? *',
@@ -62,11 +67,32 @@ const TaskTimingModal = defineComponent({
       previewResult: [] as string[]
     })
 
+    const loadOptions = async () => {
+      loading.value = true
+      try {
+        const [workerRes, tenantRes] = await Promise.all([
+          queryAllWorkerGroups(),
+          queryTenantList()
+        ])
+        workerGroups.value = (workerRes || []).map((item: any) =>
+          typeof item === 'string' ? item : item.workerGroup
+        )
+        tenants.value = (tenantRes || []).map((item: any) => ({
+          label: item.tenantCode,
+          value: item.tenantCode
+        }))
+      } finally {
+        loading.value = false
+      }
+    }
+
     watch(
       () => props.show,
       (show) => {
         if (show) {
           form.value.workerGroup = props.row?.workerGroup || 'default'
+          form.value.tenantCode = 'default'
+          loadOptions()
         }
       }
     )
@@ -114,60 +140,88 @@ const TaskTimingModal = defineComponent({
       }
     }
 
-    return { t, saving, form, handlePreview, handleConfirm }
+    return {
+      t,
+      saving,
+      loading,
+      workerGroups,
+      tenants,
+      form,
+      handlePreview,
+      handleConfirm
+    }
   },
   render() {
-    const { t, saving, form, handlePreview, handleConfirm } = this
+    const {
+      t,
+      saving,
+      loading,
+      workerGroups,
+      tenants,
+      form,
+      handlePreview,
+      handleConfirm
+    } = this
     return (
-      <NModal
+      <Modal
         show={this.show}
         title={t('project.workflow.time_up_line')}
-        preset='card'
-        style={{ width: '600px' }}
-        onUpdateShow={(show: boolean) => !show && this.$emit('cancel')}
+        confirmLoading={saving}
+        onConfirm={handleConfirm}
+        onCancel={() => this.$emit('cancel')}
       >
-        <NForm label-placement='left' label-width='110'>
-          <NFormItem label={t('project.workflow.start_time')}>
-            <NDatePicker
-              type='datetimerange'
-              clearable
-              v-model={[form.startEndTime, 'value']}
-            />
-          </NFormItem>
-          <NFormItem label={t('project.workflow.timing')}>
-            <NInputGroup>
-              <NPopover trigger='click' showArrow={false} placement='bottom' style={{ width: '500px' }}>
-                {{
-                  trigger: () => <NInput readonly value={form.crontab} />,
-                  default: () => <Crontab v-model:value={form.crontab} />
-                }}
-              </NPopover>
-              <NButton type='primary' ghost onClick={handlePreview}>
-                {t('project.workflow.execute_time')}
-              </NButton>
-            </NInputGroup>
-          </NFormItem>
-          {form.previewResult.length > 0 && (
-            <NFormItem label={t('project.workflow.execute_time')}>
-              <div>{form.previewResult.slice(0, 5).join(', ')}</div>
+        <NSpin show={loading}>
+          <NForm label-placement='left' label-width='110'>
+            <NFormItem label={t('project.workflow.start_time')}>
+              <NDatePicker
+                type='datetimerange'
+                clearable
+                v-model={[form.startEndTime, 'value']}
+              />
             </NFormItem>
-          )}
-          <NFormItem label={t('project.workflow.worker_group')}>
-            <NInput v-model={[form.workerGroup, 'value']} />
-          </NFormItem>
-          <NFormItem label={t('project.workflow.tenant_code')}>
-            <NInput v-model={[form.tenantCode, 'value']} />
-          </NFormItem>
-        </NForm>
-        <template slot='footer'>
-          <NSpace justify='end'>
-            <NButton onClick={() => this.$emit('cancel')}>{t('project.task.cancel')}</NButton>
-            <NButton type='primary' loading={saving} onClick={handleConfirm}>
-              {t('project.task.confirm')}
-            </NButton>
-          </NSpace>
-        </template>
-      </NModal>
+            <NFormItem label={t('project.workflow.timing')}>
+              <NInputGroup>
+                <NPopover
+                  trigger='click'
+                  showArrow={false}
+                  placement='bottom'
+                  style={{ width: '500px' }}
+                >
+                  {{
+                    trigger: () => <NInput readonly value={form.crontab} />,
+                    default: () => <Crontab v-model:value={form.crontab} />
+                  }}
+                </NPopover>
+                <NButton type='primary' ghost onClick={handlePreview}>
+                  {t('project.workflow.execute_time')}
+                </NButton>
+              </NInputGroup>
+            </NFormItem>
+            {form.previewResult.length > 0 && (
+              <NFormItem label={t('project.workflow.next_five_execution_times')}>
+                <div style='color: #666'>{form.previewResult.slice(0, 5).join(' , ')}</div>
+              </NFormItem>
+            )}
+            <NFormItem label={t('project.workflow.worker_group')}>
+              <NSelect
+                v-model={[form.workerGroup, 'value']}
+                options={workerGroups.map((item: any) => ({
+                  label: item,
+                  value: item
+                }))}
+                filterable
+              />
+            </NFormItem>
+            <NFormItem label={t('project.workflow.tenant_code')}>
+              <NSelect
+                v-model={[form.tenantCode, 'value']}
+                options={tenants}
+                filterable
+              />
+            </NFormItem>
+          </NForm>
+        </NSpin>
+      </Modal>
     )
   }
 })

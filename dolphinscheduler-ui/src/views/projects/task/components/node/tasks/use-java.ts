@@ -82,8 +82,7 @@ export function useJava({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useJava(model),
-      Fields.usePreTasks()
+      ...Fields.useJava(model)
     ] as IJsonItem[],
     model
   }

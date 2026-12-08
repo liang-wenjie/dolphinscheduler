@@ -64,8 +64,7 @@ export function useDependent({
       Fields.useEnvironmentName(model, !data?.id),
       ...Fields.useTaskGroup(model, projectCode),
       ...Fields.useFailed(),
-      ...Fields.useDependent(model),
-      Fields.usePreTasks()
+      ...Fields.useDependent(model)
     ] as IJsonItem[],
     model
   }

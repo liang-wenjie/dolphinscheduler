@@ -70,8 +70,7 @@ export function useSpark({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useSpark(model),
-      Fields.usePreTasks()
+      ...Fields.useSpark(model)
     ] as IJsonItem[],
     model
   }

@@ -73,8 +73,7 @@ export function useHiveCli({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useHiveCli(model),
-      Fields.usePreTasks()
+      ...Fields.useHiveCli(model)
     ] as IJsonItem[],
     model
   }

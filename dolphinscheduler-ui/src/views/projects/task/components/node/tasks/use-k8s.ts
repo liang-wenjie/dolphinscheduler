@@ -67,8 +67,7 @@ export function useK8s({
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
       ...Fields.useDatasource(model),
-      ...Fields.useK8s(model),
-      Fields.usePreTasks()
+      ...Fields.useK8s(model)
     ] as IJsonItem[],
     model
   }

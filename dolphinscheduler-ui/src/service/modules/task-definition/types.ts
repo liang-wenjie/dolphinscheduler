@@ -29,6 +29,9 @@ interface ProjectCodeReq {
 }
 
 interface TaskDefinitionListReq extends ListReq {
+  // the paging endpoint filters by task / workflow name
+  searchTaskName?: string
+  searchWorkflowName?: string
   taskType?: string
   userId?: number
   taskExecuteType?: 'BATCH' | 'STREAM'
@@ -69,6 +72,7 @@ interface TaskDefinitionItem {
   upstreamTaskMap: any
   upstreamTaskCode: number
   upstreamTaskName: string
+  preTaskNames?: string[]
 }
 
 interface TaskDefinitionRes {

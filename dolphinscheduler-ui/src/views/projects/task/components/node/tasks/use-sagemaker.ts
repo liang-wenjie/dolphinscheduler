@@ -65,8 +65,7 @@ export function userSagemaker({
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
       ...Fields.useDatasource(model),
-      ...Fields.useSagemaker(model),
-      Fields.usePreTasks()
+      ...Fields.useSagemaker(model)
     ] as IJsonItem[],
     model
   }

@@ -22,7 +22,6 @@ import {
   NIcon,
   NPopconfirm,
   NSpace,
-  NTag,
   NTooltip,
   NEllipsis
 } from 'naive-ui'
@@ -33,7 +32,8 @@ import {
   EditOutlined,
   ExclamationCircleOutlined,
   PlayCircleOutlined,
-  ClockCircleOutlined
+  ClockCircleOutlined,
+  LinkOutlined
 } from '@vicons/antd'
 import {
   queryTaskDefinitionListPaging,
@@ -94,35 +94,6 @@ export function useTable(onEdit: Function) {
           )
       },
       {
-        title: t('project.task.workflow_name'),
-        key: 'processDefinitionName',
-        ...COLUMN_WIDTH_CONFIG['name'],
-        resizable: true,
-        minWidth: 200,
-        maxWidth: 600,
-        render: (row: any) =>
-          row.processDefinitionCode ? row.processDefinitionName : '-'
-      },
-      {
-        title: t('project.task.workflow_state'),
-        key: 'processReleaseState',
-        render: (row: any) => {
-          if (!row.processDefinitionCode) {
-            return '-'
-          }
-          if (row.processReleaseState === 'OFFLINE') {
-            return h(NTag, { type: 'error', size: 'small' }, () =>
-              t('project.task.offline')
-            )
-          } else if (row.processReleaseState === 'ONLINE') {
-            return h(NTag, { type: 'info', size: 'small' }, () =>
-              t('project.task.online')
-            )
-          }
-        },
-        width: 130
-      },
-      {
         title: t('project.task.task_type'),
         key: 'taskType',
         ...COLUMN_WIDTH_CONFIG['type']
@@ -135,12 +106,26 @@ export function useTable(onEdit: Function) {
         ...COLUMN_WIDTH_CONFIG['version']
       },
       {
-        title: t('project.task.upstream_tasks'),
-        key: 'upstreamTaskMap',
-        render: (row: TaskDefinitionItem) =>
-          row.upstreamTaskMap.map((item: string, index: number) => {
-            return h('p', null, { default: () => `[${index + 1}] ${item}` })
-          }),
+        title: t('project.task.pre_tasks'),
+        key: 'preTaskNames',
+        render: (row: any) =>
+          h(NSpace, { vertical: true, size: 0 }, () => [
+            ...(row.preTaskNames?.length
+              ? row.preTaskNames.map((item: string, index: number) =>
+                  h('p', null, { default: () => `[${index + 1}] ${item}` })
+                )
+              : [h('span', null, '-')]),
+            h(
+              ButtonLink,
+              {
+                onClick: () => {
+                  variables.row = row
+                  variables.showPreTaskModalRef = true
+                }
+              },
+              { default: () => t('project.task.pre_task_config') }
+            )
+          ]),
         ...COLUMN_WIDTH_CONFIG['name']
       },
       {
@@ -156,7 +141,7 @@ export function useTable(onEdit: Function) {
       {
         title: t('project.task.operation'),
         key: 'operation',
-        ...COLUMN_WIDTH_CONFIG['operation'](5),
+        ...COLUMN_WIDTH_CONFIG['operation'](6),
         render(row: any) {
           return h(NSpace, null, {
             default: () => [
@@ -264,6 +249,29 @@ export function useTable(onEdit: Function) {
                 }
               ),
               h(
+                NTooltip,
+                {},
+                {
+                  trigger: () =>
+                    h(
+                      NButton,
+                      {
+                        circle: true,
+                        size: 'small',
+                        onClick: () => {
+                          variables.row = row
+                          variables.showReferencesModalRef = true
+                        }
+                      },
+                      {
+                        icon: () =>
+                          h(NIcon, null, { default: () => h(LinkOutlined) })
+                      }
+                    ),
+                  default: () => t('project.dag.reference_modal_title')
+                }
+              ),
+              h(
                 NPopconfirm,
                 {
                   onPositiveClick: () => {
@@ -323,6 +331,8 @@ export function useTable(onEdit: Function) {
     showVersionModalRef: ref(false),
     showRunModalRef: ref(false),
     showTimingModalRef: ref(false),
+    showReferencesModalRef: ref(false),
+    showPreTaskModalRef: ref(false),
     dependentTasksShowRef: ref(false),
     dependentTaskLinksRef: ref([]),
     row: {},
@@ -377,13 +387,15 @@ export function useTable(onEdit: Function) {
       queryTaskDefinitionListPaging({ ...params }, { projectCode }).then(
         (res: TaskDefinitionRes) => {
           variables.tableData = res.totalList.map((item, unused) => {
-            if (Object.keys(item.upstreamTaskMap).length > 0) {
-              item.upstreamTaskMap = Object.keys(item.upstreamTaskMap).map(
-                (code) => item.upstreamTaskMap[code]
+            const upstreamTaskMap = item.upstreamTaskMap || {}
+            if (Object.keys(upstreamTaskMap).length > 0) {
+              item.upstreamTaskMap = Object.keys(upstreamTaskMap).map(
+                (code) => upstreamTaskMap[code]
               )
             } else {
               item.upstreamTaskMap = []
             }
+            item.preTaskNames = item.preTaskNames || []
 
             return {
               ...item

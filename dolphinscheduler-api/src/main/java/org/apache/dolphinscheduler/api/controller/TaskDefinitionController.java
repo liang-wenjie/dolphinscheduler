@@ -30,6 +30,8 @@ import static org.apache.dolphinscheduler.api.enums.Status.UPDATE_TASK_DEFINITIO
 
 import org.apache.dolphinscheduler.api.audit.OperatorLog;
 import org.apache.dolphinscheduler.api.audit.enums.AuditType;
+import org.apache.dolphinscheduler.api.dto.task.TaskDefinitionReference;
+import org.apache.dolphinscheduler.api.dto.task.TaskPreTaskVO;
 import org.apache.dolphinscheduler.api.enums.Status;
 import org.apache.dolphinscheduler.api.exceptions.ApiException;
 import org.apache.dolphinscheduler.api.service.TaskDefinitionService;
@@ -58,6 +60,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -405,5 +408,123 @@ public class TaskDefinitionController extends BaseController {
                                               @RequestParam(value = "releaseState", required = true, defaultValue = "OFFLINE") ReleaseState releaseState) {
         taskDefinitionService.releaseTaskDefinition(loginUser, projectCode, code, releaseState);
         return Result.success();
+    }
+
+    /**
+     * query the workflows that reference the task definition
+     *
+     * @param loginUser login user
+     * @param projectCode project code
+     * @param code task definition code
+     * @return the workflows referencing the task and the task version each one pins
+     */
+    @Operation(summary = "queryReferences", description = "QUERY_TASK_DEFINITION_REFERENCES_NOTES")
+    @Parameters({
+            @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true, schema = @Schema(implementation = long.class)),
+            @Parameter(name = "code", description = "TASK_DEFINITION_CODE", required = true, schema = @Schema(implementation = long.class, example = "1"))
+    })
+    @GetMapping(value = "/{code}/references")
+    @ResponseStatus(HttpStatus.OK)
+    @ApiException(QUERY_DETAIL_OF_TASK_DEFINITION_ERROR)
+    public Result<List<TaskDefinitionReference>> queryTaskDefinitionReferences(@Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
+                                                                               @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true) @PathVariable long projectCode,
+                                                                               @PathVariable(value = "code") long code) {
+        return Result.success(taskDefinitionService.queryTaskDefinitionReferences(loginUser, projectCode, code));
+    }
+
+    /**
+     * upgrade the workflows that reference the task definition to its latest version
+     *
+     * @param loginUser login user
+     * @param projectCode project code
+     * @param code task definition code
+     * @param workflowDefinitionCodes the workflows to upgrade, all references when empty
+     * @return the number of upgraded workflows
+     */
+    @Operation(summary = "upgradeReferences", description = "UPGRADE_TASK_DEFINITION_REFERENCES_NOTES")
+    @Parameters({
+            @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true, schema = @Schema(implementation = long.class)),
+            @Parameter(name = "code", description = "TASK_DEFINITION_CODE", required = true, schema = @Schema(implementation = long.class, example = "1"))
+    })
+    @PostMapping(value = "/{code}/references/upgrade")
+    @ResponseStatus(HttpStatus.OK)
+    @ApiException(UPDATE_TASK_DEFINITION_ERROR)
+    @OperatorLog(auditType = AuditType.TASK_UPDATE)
+    public Result<Integer> upgradeTaskDefinitionReferences(@Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
+                                                           @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true) @PathVariable long projectCode,
+                                                           @PathVariable(value = "code") long code,
+                                                           @RequestBody(required = false) List<Long> workflowDefinitionCodes) {
+        return Result.success(
+                taskDefinitionService.upgradeTaskDefinitionReferences(loginUser, projectCode, code,
+                        workflowDefinitionCodes));
+    }
+
+    /**
+     * query the pre-tasks configured on the task definition
+     *
+     * @param loginUser login user
+     * @param projectCode project code
+     * @param code task definition code
+     * @return the pre-tasks, ordered by their execution order
+     */
+    @Operation(summary = "queryPreTasks", description = "QUERY_TASK_PRE_TASKS_NOTES")
+    @Parameters({
+            @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true, schema = @Schema(implementation = long.class)),
+            @Parameter(name = "code", description = "TASK_DEFINITION_CODE", required = true, schema = @Schema(implementation = long.class, example = "1"))
+    })
+    @GetMapping(value = "/{code}/pre-tasks")
+    @ResponseStatus(HttpStatus.OK)
+    @ApiException(QUERY_DETAIL_OF_TASK_DEFINITION_ERROR)
+    public Result<List<TaskPreTaskVO>> queryTaskPreTasks(@Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
+                                                         @PathVariable long projectCode,
+                                                         @PathVariable(value = "code") long code) {
+        return Result.success(taskDefinitionService.queryTaskPreTasks(loginUser, projectCode, code));
+    }
+
+    /**
+     * replace the pre-tasks configured on the task definition
+     *
+     * @param loginUser login user
+     * @param projectCode project code
+     * @param code task definition code
+     * @param preTaskCodes the pre-task definition codes, an empty list clears the configuration
+     */
+    @Operation(summary = "updatePreTasks", description = "UPDATE_TASK_PRE_TASKS_NOTES")
+    @Parameters({
+            @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true, schema = @Schema(implementation = long.class)),
+            @Parameter(name = "code", description = "TASK_DEFINITION_CODE", required = true, schema = @Schema(implementation = long.class, example = "1"))
+    })
+    @PutMapping(value = "/{code}/pre-tasks")
+    @ResponseStatus(HttpStatus.OK)
+    @ApiException(UPDATE_TASK_DEFINITION_ERROR)
+    @OperatorLog(auditType = AuditType.TASK_UPDATE)
+    public Result<Void> updateTaskPreTasks(@Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
+                                           @PathVariable long projectCode,
+                                           @PathVariable(value = "code") long code,
+                                           @RequestBody(required = false) List<Long> preTaskCodes) {
+        taskDefinitionService.updateTaskPreTasks(loginUser, projectCode, code, preTaskCodes);
+        return Result.success(null);
+    }
+
+    /**
+     * query the tasks which use the given task as one of their pre-tasks
+     *
+     * @param loginUser login user
+     * @param projectCode project code
+     * @param code task definition code
+     * @return the tasks depending on this task as a pre-task
+     */
+    @Operation(summary = "queryPreTaskReferences", description = "QUERY_TASK_PRE_TASK_REFERENCES_NOTES")
+    @Parameters({
+            @Parameter(name = "projectCode", description = "PROJECT_CODE", required = true, schema = @Schema(implementation = long.class)),
+            @Parameter(name = "code", description = "TASK_DEFINITION_CODE", required = true, schema = @Schema(implementation = long.class, example = "1"))
+    })
+    @GetMapping(value = "/{code}/pre-task-references")
+    @ResponseStatus(HttpStatus.OK)
+    @ApiException(QUERY_DETAIL_OF_TASK_DEFINITION_ERROR)
+    public Result<List<TaskPreTaskVO>> queryPreTaskReferences(@Parameter(hidden = true) @RequestAttribute(value = Constants.SESSION_USER) User loginUser,
+                                                              @PathVariable long projectCode,
+                                                              @PathVariable(value = "code") long code) {
+        return Result.success(taskDefinitionService.queryPreTaskReferences(loginUser, projectCode, code));
     }
 }

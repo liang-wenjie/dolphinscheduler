@@ -504,6 +504,7 @@ CREATE TABLE t_ds_workflow_task_relation (
   pre_task_version int DEFAULT '0' ,
   post_task_code bigint DEFAULT NULL ,
   post_task_version int DEFAULT '0' ,
+  reference_flag int NOT NULL DEFAULT '0' ,
   condition_type int DEFAULT NULL ,
   condition_params text ,
   create_time timestamp DEFAULT NULL ,
@@ -530,6 +531,7 @@ CREATE TABLE t_ds_workflow_task_relation_log (
   pre_task_version int DEFAULT '0' ,
   post_task_code bigint DEFAULT NULL ,
   post_task_version int DEFAULT '0' ,
+  reference_flag int NOT NULL DEFAULT '0' ,
   condition_type int DEFAULT NULL ,
   condition_params text ,
   operator int DEFAULT NULL ,
@@ -1421,3 +1423,17 @@ create table t_ds_jdbc_registry_data_change_event
     create_time        timestamp not null default current_timestamp,
     primary key (id)
 );
+
+DROP TABLE IF EXISTS t_ds_task_pre_task;
+create table t_ds_task_pre_task
+(
+    id            serial    not null,
+    project_code  bigint    not null,
+    task_code     bigint    not null,
+    pre_task_code bigint    not null,
+    sort_order    int       not null default 0,
+    create_time   timestamp not null default current_timestamp,
+    update_time   timestamp not null default current_timestamp,
+    primary key (id)
+);
+create unique index uk_task_pre_task on t_ds_task_pre_task (task_code, pre_task_code);

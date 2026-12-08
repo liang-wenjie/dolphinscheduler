@@ -64,8 +64,7 @@ export function useEmrServerless({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useEmrServerless(model),
-      Fields.usePreTasks()
+      ...Fields.useEmrServerless(model)
     ] as IJsonItem[],
     model
   }

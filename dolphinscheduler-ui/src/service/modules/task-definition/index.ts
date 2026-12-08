@@ -175,6 +175,34 @@ export function updateWithUpstream(
   })
 }
 
+/**
+ * Workflows which use this task definition as a node
+ */
+export function queryTaskDefinitionReferences(
+  code: number,
+  projectCode: number
+): any {
+  return axios({
+    url: `/projects/${projectCode}/task-definition/${code}/references`,
+    method: 'get'
+  })
+}
+
+/**
+ * Move the references of this task definition to the given workflow versions
+ */
+export function upgradeTaskDefinitionReferences(
+  projectCode: number,
+  code: number,
+  workflowDefinitionCodes: number[]
+): any {
+  return axios({
+    url: `/projects/${projectCode}/task-definition/${code}/references/upgrade`,
+    method: 'post',
+    data: workflowDefinitionCodes
+  })
+}
+
 export function startTaskDefinition(
   projectCode: number,
   code: number,
@@ -184,5 +212,37 @@ export function startTaskDefinition(
     url: `projects/${projectCode}/executors/task-instance/${code}/start`,
     method: 'post',
     data
+  })
+}
+
+/**
+ * Pre tasks configured on the task itself: they run before the task, whatever the workflow does
+ */
+export function queryTaskPreTasks(projectCode: number, code: number): any {
+  return axios({
+    url: `/projects/${projectCode}/task-definition/${code}/pre-tasks`,
+    method: 'get'
+  })
+}
+
+export function updateTaskPreTasks(
+  projectCode: number,
+  code: number,
+  preTaskCodes: number[]
+): any {
+  return axios({
+    url: `/projects/${projectCode}/task-definition/${code}/pre-tasks`,
+    method: 'put',
+    data: preTaskCodes
+  })
+}
+
+/**
+ * Tasks which use the given task as one of their pre-tasks
+ */
+export function queryPreTaskReferences(projectCode: number, code: number): any {
+  return axios({
+    url: `/projects/${projectCode}/task-definition/${code}/pre-task-references`,
+    method: 'get'
   })
 }

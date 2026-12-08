@@ -61,8 +61,7 @@ export function useConditions({
       Fields.useEnvironmentName(model, !data?.id),
       ...Fields.useTaskGroup(model, projectCode),
       ...Fields.useFailed(),
-      ...Fields.useConditions(model),
-      Fields.usePreTasks()
+      ...Fields.useConditions(model)
     ] as IJsonItem[],
     model
   }

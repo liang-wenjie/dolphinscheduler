@@ -66,8 +66,7 @@ export function useLinkis({
       ...Fields.useResourceLimit(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useLinkis(model),
-      Fields.usePreTasks()
+      ...Fields.useLinkis(model)
     ] as IJsonItem[],
     model
   }

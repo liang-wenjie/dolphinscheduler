@@ -62,8 +62,7 @@ export function useJupyter({
       ...Fields.useResourceLimit(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useJupyter(model),
-      Fields.usePreTasks()
+      ...Fields.useJupyter(model)
     ] as IJsonItem[],
     model
   }

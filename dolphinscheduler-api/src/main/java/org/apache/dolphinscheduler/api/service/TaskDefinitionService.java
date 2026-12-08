@@ -18,7 +18,9 @@
 package org.apache.dolphinscheduler.api.service;
 
 import org.apache.dolphinscheduler.api.dto.task.TaskCreateRequest;
+import org.apache.dolphinscheduler.api.dto.task.TaskDefinitionReference;
 import org.apache.dolphinscheduler.api.dto.task.TaskFilterRequest;
+import org.apache.dolphinscheduler.api.dto.task.TaskPreTaskVO;
 import org.apache.dolphinscheduler.api.dto.task.TaskUpdateRequest;
 import org.apache.dolphinscheduler.api.utils.PageInfo;
 import org.apache.dolphinscheduler.api.utils.Result;
@@ -254,4 +256,63 @@ public interface TaskDefinitionService {
                                ReleaseState releaseState);
 
     void deleteTaskByWorkflowDefinitionCode(long workflowDefinitionCode, int workflowDefinitionVersion);
+
+    /**
+     * query the workflows that reference the task definition.
+     *
+     * @param loginUser login user
+     * @param projectCode project code
+     * @param taskCode the task definition code
+     * @return the references, including the task version pinned by each workflow
+     */
+    List<TaskDefinitionReference> queryTaskDefinitionReferences(User loginUser,
+                                                                long projectCode,
+                                                                long taskCode);
+
+    /**
+     * upgrade the references of a task definition to its latest version.
+     *
+     * @param loginUser login user
+     * @param projectCode project code
+     * @param taskCode the task definition code
+     * @param workflowDefinitionCodes the workflows to upgrade, all references when empty
+     * @return the number of upgraded workflows
+     */
+    int upgradeTaskDefinitionReferences(User loginUser,
+                                        long projectCode,
+                                        long taskCode,
+                                        List<Long> workflowDefinitionCodes);
+
+    /**
+     * query the pre-tasks configured on a task definition.
+     *
+     * @param loginUser login user
+     * @param projectCode project code
+     * @param taskCode the task definition code
+     * @return the pre-tasks, ordered by their execution order
+     */
+    List<TaskPreTaskVO> queryTaskPreTasks(User loginUser, long projectCode, long taskCode);
+
+    /**
+     * replace the pre-tasks configured on a task definition.
+     *
+     * <p>Pre-tasks belong to the task itself: they run, in the given order, before the task is
+     * executed, no matter whether the task is run standalone or as a node of a workflow.
+     *
+     * @param loginUser login user
+     * @param projectCode project code
+     * @param taskCode the task definition code
+     * @param preTaskCodes the pre-task definition codes, an empty list clears the configuration
+     */
+    void updateTaskPreTasks(User loginUser, long projectCode, long taskCode, List<Long> preTaskCodes);
+
+    /**
+     * The tasks which use the given task as one of their pre-tasks.
+     *
+     * @param loginUser login user
+     * @param projectCode project code
+     * @param taskCode the task definition code
+     * @return the tasks depending on this task as a pre-task
+     */
+    List<TaskPreTaskVO> queryPreTaskReferences(User loginUser, long projectCode, long taskCode);
 }

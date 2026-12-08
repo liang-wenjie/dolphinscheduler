@@ -65,8 +65,7 @@ export function useAliyunServerlessSpark({
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
       ...Fields.useDatasource(model),
-      ...Fields.useAliyunServerlessSpark(model),
-      Fields.usePreTasks()
+      ...Fields.useAliyunServerlessSpark(model)
     ] as IJsonItem[],
     model
   }

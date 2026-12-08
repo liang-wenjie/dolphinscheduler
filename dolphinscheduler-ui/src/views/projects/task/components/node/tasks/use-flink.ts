@@ -70,8 +70,7 @@ export function useFlink({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useFlink(model),
-      Fields.usePreTasks()
+      ...Fields.useFlink(model)
     ] as IJsonItem[],
     model
   }

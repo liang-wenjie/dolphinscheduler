@@ -83,8 +83,7 @@ export function useSqoop({
       ...Fields.useResourceLimit(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useSqoop(model),
-      Fields.usePreTasks()
+      ...Fields.useSqoop(model)
     ] as IJsonItem[],
     model
   }

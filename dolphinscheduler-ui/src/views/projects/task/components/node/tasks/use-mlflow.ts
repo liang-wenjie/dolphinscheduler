@@ -67,8 +67,7 @@ export function useMlflow({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useMlflow(model),
-      Fields.usePreTasks()
+      ...Fields.useMlflow(model)
     ] as IJsonItem[],
     model
   }

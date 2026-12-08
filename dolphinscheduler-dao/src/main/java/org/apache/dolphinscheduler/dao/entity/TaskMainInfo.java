@@ -20,6 +20,7 @@ package org.apache.dolphinscheduler.dao.entity;
 import org.apache.dolphinscheduler.common.enums.ReleaseState;
 
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 import lombok.Data;
@@ -65,4 +66,10 @@ public class TaskMainInfo {
     private long upstreamTaskCode;
 
     private String upstreamTaskName;
+
+    /**
+     * The names of the pre-tasks configured on the task definition itself, not the upstream nodes of
+     * a workflow. A pre-task must succeed before the task can run, even for a standalone run.
+     */
+    private List<String> preTaskNames;
 }

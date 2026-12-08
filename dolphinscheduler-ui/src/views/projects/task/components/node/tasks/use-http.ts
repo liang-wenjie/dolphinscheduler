@@ -68,8 +68,7 @@ export function useHttp({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useHttp(model),
-      Fields.usePreTasks()
+      ...Fields.useHttp(model)
     ] as IJsonItem[],
     model
   }

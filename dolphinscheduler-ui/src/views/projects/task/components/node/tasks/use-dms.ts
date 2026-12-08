@@ -75,8 +75,7 @@ export function useDms({
       ...Fields.useResourceLimit(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useDms(model),
-      Fields.usePreTasks()
+      ...Fields.useDms(model)
     ] as IJsonItem[],
     model
   }

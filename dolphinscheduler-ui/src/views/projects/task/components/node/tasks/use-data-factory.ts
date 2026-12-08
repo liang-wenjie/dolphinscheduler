@@ -63,8 +63,7 @@ export function useDataFactory({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useDataFactory(model),
-      Fields.usePreTasks()
+      ...Fields.useDataFactory(model)
     ] as IJsonItem[],
     model
   }

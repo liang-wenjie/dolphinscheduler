@@ -576,7 +576,22 @@ public enum Status {
     CREATE_WORKFLOW_LINEAGE_ERROR(1403001, "create workflow lineage error", "创建工作流血缘错误"),
     UPDATE_WORKFLOW_LINEAGE_ERROR(1403002, "update workflow lineage error", "更新工作流血缘错误"),
     DELETE_WORKFLOW_LINEAGE_ERROR(1403003, "delete workflow lineage error", "删除工作流血缘错误"),
-    ;
+    TASK_DEFINITION_REFERENCED_BY_WORKFLOW(1403004,
+            "The task definition is referenced by workflow codes {0}, remove it from the workflows first.",
+            "任务定义已被工作流{0}引用，请先从这些工作流中移除该任务"),
+    TASK_DEFINITION_HAS_SCHEDULE(1403005,
+            "The task definition {0} has its own schedule, delete the schedule first.",
+            "任务定义{0}存在独立定时，请先删除定时"),
+    TASK_PRE_TASK_CYCLE(1403006,
+            "The pre-task {0} leads back to the task itself, remove the cycle first.",
+            "前置任务{0}会形成循环依赖，请先解除循环"),
+    TASK_PRE_TASK_INVALID(1403007,
+            "The pre-task {0} is invalid: it must exist in the same project and cannot be the task itself.",
+            "前置任务{0}不合法：必须与任务同项目且不能是任务自身"),
+    TASK_DEFINITION_REFERENCED_BY_PRE_TASK(1403008,
+            "The task definition is used as a pre-task by other tasks {0}, remove it from their pre-tasks first.",
+            "任务定义已被任务{0}用作前置任务，请先解除这些任务的前置任务配置"),
+            ;
 
     @Getter
     private final int code;

@@ -45,6 +45,7 @@ public class WorkflowTaskRelationLog extends WorkflowTaskRelation {
         this.setPreTaskVersion(workflowTaskRelation.getPreTaskVersion());
         this.setPostTaskCode(workflowTaskRelation.getPostTaskCode());
         this.setPostTaskVersion(workflowTaskRelation.getPostTaskVersion());
+        this.setReferenceFlag(workflowTaskRelation.isReferenceFlag());
         this.setConditionType(workflowTaskRelation.getConditionType());
         this.setConditionParams(workflowTaskRelation.getConditionParams());
         this.setCreateTime(workflowTaskRelation.getCreateTime());

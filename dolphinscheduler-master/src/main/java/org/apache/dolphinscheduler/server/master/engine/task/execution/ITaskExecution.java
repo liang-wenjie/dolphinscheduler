@@ -122,4 +122,22 @@ public interface ITaskExecution
     default int getPriority() {
         return 0;
     }
+
+    /**
+     * Whether the pre tasks configured on this task have been executed successfully.
+     *
+     * <p>Pre tasks belong to the task definition itself, not to the workflow DAG: they run in
+     * order before the task and the task is not dispatched to a worker until all of them succeed.
+     * Implementations which never run pre tasks return {@code true}.
+     */
+    default boolean isPreTasksPrepared() {
+        return true;
+    }
+
+    /**
+     * Mark the pre tasks of this task as prepared, so the dispatch can go through.
+     */
+    default void markPreTasksPrepared() {
+        // no-op by default: pre tasks are already considered prepared
+    }
 }

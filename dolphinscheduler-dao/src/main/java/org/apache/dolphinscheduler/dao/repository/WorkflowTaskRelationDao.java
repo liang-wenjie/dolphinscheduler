@@ -25,6 +25,11 @@ public interface WorkflowTaskRelationDao extends IDao<WorkflowTaskRelation> {
 
     List<WorkflowTaskRelation> queryByWorkflowDefinitionCode(long workflowDefinitionCode);
 
+    /**
+     * Query the relations of the current workflow versions which contain the given task, either as upstream or downstream.
+     */
+    List<WorkflowTaskRelation> queryByTaskCode(long taskCode);
+
     int batchInsert(List<WorkflowTaskRelation> taskRelationList);
 
     List<WorkflowTaskRelation> queryUpstreamByCode(long projectCode, long taskCode);

@@ -151,6 +151,16 @@ public interface WorkflowDefinitionService {
                                List<TaskDefinitionLog> taskDefinitionLogs);
 
     /**
+     * merge the task definitions referenced by the relations but not submitted by the client.
+     *
+     * <p>The referenced definitions are loaded from the task center, so a workflow node can directly use an
+     * existing task definition without copying it or creating a new task version.
+     */
+    List<TaskDefinitionLog> mergeReferencedTaskDefinitions(long projectCode,
+                                                           List<TaskDefinitionLog> taskDefinitionLogs,
+                                                           String taskRelationJson);
+
+    /**
      * get task node details based on workflow definition
      */
     List<TaskDefinition> getTaskNodeListByDefinitionCode(User loginUser,

@@ -61,8 +61,7 @@ export function useEmr({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useEmr(model),
-      Fields.usePreTasks()
+      ...Fields.useEmr(model)
     ] as IJsonItem[],
     model
   }

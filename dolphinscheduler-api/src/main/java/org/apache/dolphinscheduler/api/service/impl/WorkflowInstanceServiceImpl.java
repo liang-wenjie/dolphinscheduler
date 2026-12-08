@@ -466,6 +466,8 @@ public class WorkflowInstanceServiceImpl extends BaseServiceImpl implements Work
             }
         }
         taskProjectValidator.validate(new TaskProjectValidator.Context(projectCode, taskDefinitionLogs));
+        taskDefinitionLogs = workflowDefinitionService.mergeReferencedTaskDefinitions(projectCode,
+                taskDefinitionLogs, taskRelationJson);
         List<WorkflowTaskRelationLog> taskRelationList =
                 JSONUtils.toList(taskRelationJson, WorkflowTaskRelationLog.class);
         workflowRelationValidator.validate(

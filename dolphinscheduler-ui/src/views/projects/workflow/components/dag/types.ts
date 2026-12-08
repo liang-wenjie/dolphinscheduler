@@ -57,6 +57,7 @@ export interface Connect {
   postTaskVersion: number
   conditionType: string
   conditionParams: any
+  referenceFlag?: boolean
   createTime?: string
   updateTime?: string
 }
@@ -66,6 +67,8 @@ export interface TaskDefinition {
   code: number
   name: string
   version: number
+  // true when this node references a task definition created in the task center
+  reference?: boolean
   description: string
   projectCode: any
   userId: number

@@ -66,8 +66,7 @@ export function useSubWorkflow({
         from,
         workflowName: data?.workflowDefinitionName,
         code: from === 1 ? 0 : Number(workflowCode)
-      }),
-      Fields.usePreTasks()
+      })
     ] as IJsonItem[],
     model
   }

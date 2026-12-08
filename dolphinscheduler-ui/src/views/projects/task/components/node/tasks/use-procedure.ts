@@ -64,8 +64,7 @@ export function useProcedure({
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
       ...Fields.useDatasource(model),
-      ...Fields.useProcedure(model),
-      Fields.usePreTasks()
+      ...Fields.useProcedure(model)
     ] as IJsonItem[],
     model
   }

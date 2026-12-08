@@ -60,8 +60,7 @@ export function useDvc({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useDvc(model),
-      Fields.usePreTasks()
+      ...Fields.useDvc(model)
     ] as IJsonItem[],
     model
   }

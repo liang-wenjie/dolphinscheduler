@@ -59,6 +59,12 @@ public class WorkflowTaskRelation {
 
     private int postTaskVersion;
 
+    /**
+     * Whether this node references a task definition created in the task center.
+     * <p>A referenced task is edited in the task center, the workflow only pins one of its versions.
+     */
+    private boolean referenceFlag;
+
     @Deprecated
     private ConditionType conditionType;
 
@@ -91,6 +97,7 @@ public class WorkflowTaskRelation {
         this.postTaskVersion = postTaskVersion;
         this.conditionType = conditionType;
         this.conditionParams = conditionParams;
+        this.referenceFlag = false;
 
         Date now = new Date();
         this.createTime = now;
@@ -106,6 +113,7 @@ public class WorkflowTaskRelation {
         this.preTaskVersion = processTaskRelationLog.getPreTaskVersion();
         this.postTaskCode = processTaskRelationLog.getPostTaskCode();
         this.postTaskVersion = processTaskRelationLog.getPostTaskVersion();
+        this.referenceFlag = processTaskRelationLog.isReferenceFlag();
         this.conditionType = processTaskRelationLog.getConditionType();
         this.conditionParams = processTaskRelationLog.getConditionParams();
 

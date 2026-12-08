@@ -59,8 +59,7 @@ export function useDinky({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useDinky(model),
-      Fields.usePreTasks()
+      ...Fields.useDinky(model)
     ] as IJsonItem[],
     model
   }

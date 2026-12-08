@@ -59,8 +59,7 @@ export function useKubeflow({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useKubeflow(model),
-      Fields.usePreTasks()
+      ...Fields.useKubeflow(model)
     ] as IJsonItem[],
     model
   }

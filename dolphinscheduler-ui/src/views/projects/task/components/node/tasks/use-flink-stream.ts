@@ -67,8 +67,7 @@ export function useFlinkStream({
       Fields.useWorkerGroup(projectCode),
       Fields.useEnvironmentName(model, !data?.id),
       Fields.useDelayTime(model),
-      ...Fields.useFlink(model),
-      Fields.usePreTasks()
+      ...Fields.useFlink(model)
     ] as IJsonItem[],
     model
   }

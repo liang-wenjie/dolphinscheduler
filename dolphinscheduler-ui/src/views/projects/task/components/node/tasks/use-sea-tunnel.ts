@@ -95,8 +95,7 @@ export function useSeaTunnel({
       ...Fields.useResourceLimit(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useSeaTunnel(model),
-      Fields.usePreTasks()
+      ...Fields.useSeaTunnel(model)
     ] as IJsonItem[],
     model
   }

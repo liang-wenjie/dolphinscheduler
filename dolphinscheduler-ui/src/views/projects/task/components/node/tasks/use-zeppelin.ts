@@ -65,8 +65,7 @@ export function useZeppelin({
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
       ...Fields.useDatasource(model),
-      ...Fields.useZeppelin(model),
-      Fields.usePreTasks()
+      ...Fields.useZeppelin(model)
     ] as IJsonItem[],
     model
   }

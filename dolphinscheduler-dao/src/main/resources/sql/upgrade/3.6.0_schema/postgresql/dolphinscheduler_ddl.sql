@@ -37,3 +37,25 @@ DROP INDEX IF EXISTS uniq_workflow_definition_code;
 -- so uniqueness is enforced on the pair instead of on a single column.
 UPDATE t_ds_schedules SET task_definition_code = 0 WHERE task_definition_code IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_schedules_target_code ON t_ds_schedules (workflow_definition_code, task_definition_code);
+
+-- ----------------------------------------------------------------------------
+-- Reference a task definition from the task center as a workflow node.
+-- ----------------------------------------------------------------------------
+ALTER TABLE t_ds_workflow_task_relation ADD COLUMN reference_flag int NOT NULL DEFAULT 0;
+ALTER TABLE t_ds_workflow_task_relation_log ADD COLUMN reference_flag int NOT NULL DEFAULT 0;
+
+-- ----------------------------------------------------------------------------
+-- Pre-tasks configured on a task definition itself (not a workflow relation).
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS t_ds_task_pre_task
+(
+    id            serial    not null,
+    project_code  bigint    not null,
+    task_code     bigint    not null,
+    pre_task_code bigint    not null,
+    sort_order    int       not null default 0,
+    create_time   timestamp not null default current_timestamp,
+    update_time   timestamp not null default current_timestamp,
+    primary key (id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_task_pre_task ON t_ds_task_pre_task (task_code, pre_task_code);

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, watch, computed } from 'vue'
 import { remove, cloneDeep } from 'lodash'
 import { TaskType } from '@/store/project/types'
 import { formatParams } from '@/views/projects/task/components/node/format-data'
@@ -67,6 +67,28 @@ export function useTaskEdit(options: Options) {
     name: ''
   })
   const taskModalVisible = ref(false)
+  // Whether the modal was opened to create a brand new node (not to edit an existing one)
+  const taskIsNew = ref(false)
+  // Nodes which reference a task definition created in the task center, they are edited there
+  const referenceTaskCodes = ref<Set<number>>(new Set())
+
+  function syncReferenceTaskCodes() {
+    const codes = new Set<number>()
+    const definition = workflowDefinition.value
+    definition?.taskDefinitionList?.forEach((task: any) => {
+      if (task.reference) codes.add(task.code)
+    })
+    definition?.workflowTaskRelationList?.forEach((relation: any) => {
+      if (relation.referenceFlag) codes.add(relation.postTaskCode)
+    })
+    referenceTaskCodes.value = codes
+  }
+
+  const isReferenceTask = (code: number) => referenceTaskCodes.value.has(code)
+
+  const taskModalReadonly = computed(
+    () => readonly.value || isReferenceTask(currTask.value.code)
+  )
 
   /**
    * Append a new task
@@ -78,7 +100,7 @@ export function useTaskEdit(options: Options) {
       taskType: type,
       name: ''
     })
-    openTaskModal({ code, taskType: type, name: '' })
+    openTaskModal({ code, taskType: type, name: '' }, true)
   }
 
   /**
@@ -104,6 +126,40 @@ export function useTaskEdit(options: Options) {
     } as NodeData
 
     workflowDefinition.value.taskDefinitionList.push(newDefinition)
+  }
+
+  /**
+   * Append a task definition created in the task center as a referenced node
+   * @return false when the task is already in the workflow
+   */
+  function appendReferenceTask(task: any) {
+    if (
+      workflowDefinition.value.taskDefinitionList.some(
+        (item: any) => item.code === task.code
+      )
+    ) {
+      return false
+    }
+    const index = workflowDefinition.value.taskDefinitionList.length
+    const coordinate = {
+      x: 100 + (index % 4) * 220,
+      y: 100 + Math.floor(index / 4) * 110
+    }
+    addNode(
+      task.code + '',
+      task.taskType,
+      task.name,
+      task.flag || 'YES',
+      coordinate
+    )
+    workflowDefinition.value.taskDefinitionList.push({
+      ...task,
+      reference: true
+    } as any)
+    referenceTaskCodes.value = new Set(referenceTaskCodes.value).add(
+      task.code
+    )
+    return true
   }
 
   /**
@@ -136,9 +192,24 @@ export function useTaskEdit(options: Options) {
     })
   }
 
-  function openTaskModal(task: NodeData) {
+  function openTaskModal(task: NodeData, isNew = false) {
     currTask.value = task
+    taskIsNew.value = isNew
     taskModalVisible.value = true
+  }
+
+  /**
+   * Drop the placeholder node created for a brand new node, used when the node
+   * ends up referencing a task created in the task center
+   */
+  function discardPendingTask() {
+    const code = currTask.value?.code
+    if (!code) return
+    removeNode(String(code))
+    remove(
+      workflowDefinition.value.taskDefinitionList,
+      (task: any) => task.code === code
+    )
   }
 
   /**
@@ -155,6 +226,7 @@ export function useTaskEdit(options: Options) {
       updatePreTasks(getSources(String(code)), code)
       updatePostTasks(code)
     }
+    taskIsNew.value = false
     taskModalVisible.value = true
   }
 
@@ -165,11 +237,18 @@ export function useTaskEdit(options: Options) {
    */
   function taskConfirm({ data }: any) {
     const taskDef = formatParams(data).taskDefinitionJsonObj as NodeData
+    const reference = isReferenceTask(currTask.value?.code as number)
 
     // override target config
     workflowDefinition.value.taskDefinitionList =
       workflowDefinition.value.taskDefinitionList.map((task) => {
         if (task.code === currTask.value?.code) {
+          if (reference) {
+            // A referenced task keeps its own definition, only the edges are part of this workflow
+            setNodeEdge(String(task.code), data.preTasks)
+            updatePreTasks(data.preTasks, task.code)
+            return task
+          }
           setNodeName(task.code + '', taskDef.name)
           let fillColor = '#ffffff'
           if (taskDef.flag === 'NO') {
@@ -223,7 +302,8 @@ export function useTaskEdit(options: Options) {
         preTaskVersion: 1,
         postTaskVersion: 1,
         conditionType: 'NONE',
-        conditionParams: {}
+        conditionParams: {},
+        referenceFlag: isReferenceTask(code)
       })
     })
   }
@@ -244,7 +324,8 @@ export function useTaskEdit(options: Options) {
           preTaskVersion: 1,
           postTaskVersion: 1,
           conditionType: 'NONE',
-          conditionParams: {}
+          conditionParams: {},
+          referenceFlag: isReferenceTask(target)
         })
       }
     })
@@ -260,13 +341,24 @@ export function useTaskEdit(options: Options) {
   })
 
   watch(definition, () => {
-    if (definition.value) workflowDefinition.value = definition.value
+    if (definition.value) {
+      workflowDefinition.value = definition.value
+      syncReferenceTaskCodes()
+    }
   })
+
+  syncReferenceTaskCodes()
 
   return {
     currTask,
     taskModalVisible,
+    taskModalReadonly,
+    taskIsNew,
     workflowDefinition,
+    referenceTaskCodes,
+    isReferenceTask,
+    appendReferenceTask,
+    discardPendingTask,
     taskConfirm,
     taskCancel,
     appendTask,

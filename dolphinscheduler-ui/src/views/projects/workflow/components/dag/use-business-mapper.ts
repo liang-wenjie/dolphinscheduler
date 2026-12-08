@@ -34,7 +34,8 @@ export function useBusinessMapper() {
   function getConnects(
     nodes: Node[],
     edges: Edge[],
-    taskDefinitions: TaskDefinition[]
+    taskDefinitions: TaskDefinition[],
+    referenceTaskCodes: Set<number> = new Set()
   ): Connect[] {
     interface TailNodes {
       [code: string]: boolean
@@ -72,7 +73,9 @@ export function useBusinessMapper() {
           postTaskVersion: task.version || 0,
           // conditionType and conditionParams are reserved
           conditionType: 'NONE',
-          conditionParams: {}
+          conditionParams: {},
+          referenceFlag:
+            task.reference === true || referenceTaskCodes.has(task.code)
         }
       })
 
@@ -92,7 +95,9 @@ export function useBusinessMapper() {
         postTaskVersion: task.version || 0,
         // conditionType and conditionParams are reserved
         conditionType: 'NONE',
-        conditionParams: {}
+        conditionParams: {},
+        referenceFlag:
+          task.reference === true || referenceTaskCodes.has(task.code)
       }
     })
 

@@ -37,7 +37,7 @@ import {
   QuestionCircleTwotone,
   BranchesOutlined
 } from '@vicons/antd'
-import { NIcon, NButton } from 'naive-ui'
+import { NIcon, NButton, NTabPane, NTabs } from 'naive-ui'
 import { TASK_TYPES_MAP } from '../../constants/task-type'
 import { Router, useRouter } from 'vue-router'
 import { querySubWorkflowInstanceByTaskCode } from '@/service/modules/workflow-instances'
@@ -51,6 +51,9 @@ import type {
 } from './types'
 import { queryProjectPreferenceByProjectCode } from '@/service/modules/projects-preference'
 import { INodeData } from './types'
+import ReferenceTaskPanel from './reference-task-panel'
+import TaskPreTaskModal from '../../definition/components/pre-task-modal'
+import { queryTaskPreTasks } from '@/service/modules/task-definition'
 
 const props = {
   show: {
@@ -90,17 +93,52 @@ const props = {
   showRun: {
     type: Boolean,
     default: false
+  },
+  // Whether the node can be either created here or referenced from the task center
+  allowReference: {
+    type: Boolean,
+    default: false
   }
 }
 
 const NodeDetailModal = defineComponent({
   name: 'NodeDetailModal',
   props,
-  emits: ['cancel', 'submit', 'viewLog', 'run'],
+  emits: ['cancel', 'submit', 'viewLog', 'run', 'reference'],
   setup(props, { emit }) {
     const { t, locale } = useI18n()
     const router: Router = useRouter()
     const taskStore = useTaskNodeStore()
+
+    // create: fill the form here; reference: pick a task created in the task center
+    const activeTab = ref<'create' | 'reference'>('create')
+    const referenceMode = computed(
+      () => props.allowReference && activeTab.value === 'reference'
+    )
+
+    // Pre tasks belong to the task itself (not to the workflow DAG), so they are configured here
+    // and run before the task both in a workflow and when the task is run standalone.
+    const preTaskNames = ref<string[]>([])
+    const preTaskModalRef = ref(false)
+    const preTaskEditable = computed(
+      () => props.from === 1 && !!props.data?.code && !props.readonly
+    )
+
+    const loadPreTasks = () => {
+      if (props.from !== 1 || !props.data?.code) {
+        preTaskNames.value = []
+        return
+      }
+      queryTaskPreTasks(props.projectCode, props.data.code)
+        .then((res: any) => {
+          preTaskNames.value = Array.isArray(res)
+            ? res.map((item: any) => item.name)
+            : []
+        })
+        .catch(() => {
+          preTaskNames.value = []
+        })
+    }
 
     const renderIcon = (icon: any) => {
       return () => h(NIcon, null, { default: () => h(icon) })
@@ -268,6 +306,8 @@ const NodeDetailModal = defineComponent({
       () => [props.show, props.data],
       async () => {
         if (!props.show) return
+        activeTab.value = 'create'
+        loadPreTasks()
         formInitializing.value = true
         try {
           initHeaderLinks(props.workflowInstance, props.data.taskType)
@@ -294,19 +334,100 @@ const NodeDetailModal = defineComponent({
         onConfirm={onConfirm}
         confirmLoading={props.saving}
         confirmDisabled={props.readonly}
+        confirmShow={!referenceMode.value}
         onCancel={onCancel}
         headerLinks={headerLinks}
       >
         {{
           default: () => (
-            <Detail
-              ref={detailRef}
-              onTaskTypeChange={onTaskTypeChange}
-              key={props.data.taskType}
-            />
+            <div>
+              {props.allowReference && (
+                <NTabs
+                  type='line'
+                  size='small'
+                  animated
+                  value={activeTab.value}
+                  onUpdateValue={(value: 'create' | 'reference') => {
+                    activeTab.value = value
+                  }}
+                  style={{ marginBottom: '12px' }}
+                >
+                  <NTabPane name='create' tab={t('project.node.create_node')} />
+                  <NTabPane
+                    name='reference'
+                    tab={t('project.node.reference_node')}
+                  />
+                </NTabs>
+              )}
+              {referenceMode.value ? (
+                <ReferenceTaskPanel
+                  projectCode={props.projectCode}
+                  onSelect={(code: number) => emit('reference', code)}
+                />
+              ) : (
+                <Detail
+                  ref={detailRef}
+                  onTaskTypeChange={onTaskTypeChange}
+                  key={props.data.taskType}
+                />
+              )}
+              {props.from === 1 && (
+                <div
+                  style='display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--n-border-color); border-radius: 3px; padding: 6px 12px; margin-top: 12px'
+                >
+                  <div style='flex: 1; min-width: 0'>
+                    <div>
+                      <span style='font-weight: 500'>
+                        {t('project.task.pre_tasks')}
+                      </span>
+                      <span
+                        style='margin-left: 8px; color: var(--n-text-color-3)'
+                      >
+                        {preTaskNames.value.length
+                          ? preTaskNames.value
+                              .map((name, index) => `[${index + 1}] ${name}`)
+                              .join('  ')
+                          : t('project.task.pre_task_empty')}
+                      </span>
+                    </div>
+                    <div style='font-size: 12px; color: var(--n-text-color-3); margin-top: 2px; line-height: 1.5'>
+                      {t('project.task.pre_task_tip')}
+                    </div>
+                  </div>
+                  {preTaskEditable.value ? (
+                    <NButton
+                      text
+                      type='primary'
+                      onClick={() => {
+                        preTaskModalRef.value = true
+                      }}
+                    >
+                      {t('project.task.pre_task_config')}
+                    </NButton>
+                  ) : (
+                    !props.readonly && (
+                      <span style='color: var(--n-text-color-3)'>
+                        {t('project.task.pre_task_save_first')}
+                      </span>
+                    )
+                  )}
+                </div>
+              )}
+              {props.from === 1 && !!props.data?.code && (
+                <TaskPreTaskModal
+                  show={preTaskModalRef.value}
+                  onUpdate:show={(value: boolean) => {
+                    preTaskModalRef.value = value
+                  }}
+                  row={{ taskCode: props.data.code }}
+                  projectCode={props.projectCode}
+                  onRefresh={loadPreTasks}
+                />
+              )}
+            </div>
           ),
           'btn-middle': () =>
-            runButtonVisible.value ? (
+            runButtonVisible.value && !referenceMode.value ? (
               <NButton
                 secondary
                 size='small'

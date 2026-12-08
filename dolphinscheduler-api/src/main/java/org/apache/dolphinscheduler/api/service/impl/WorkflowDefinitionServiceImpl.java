@@ -278,6 +278,7 @@ public class WorkflowDefinitionServiceImpl extends BaseServiceImpl implements Wo
         globalParamsValidator.validate(globalParams);
 
         List<TaskDefinitionLog> taskDefinitionLogs = generateTaskDefinitionList(taskDefinitionJson);
+        taskDefinitionLogs = mergeReferencedTaskDefinitions(projectCode, taskDefinitionLogs, taskRelationJson);
         List<WorkflowTaskRelationLog> taskRelationList = generateTaskRelationList(taskRelationJson, taskDefinitionLogs);
         SensitivePropertyUtils.requireNoPlaceholder(GlobalParameterUtils.deserializeGlobalParameter(globalParams));
         for (TaskDefinitionLog taskDefinitionLog : CollectionUtils.emptyIfNull(taskDefinitionLogs)) {
@@ -384,7 +385,9 @@ public class WorkflowDefinitionServiceImpl extends BaseServiceImpl implements Wo
         try {
             List<TaskDefinitionLog> taskDefinitionLogs = JSONUtils.toList(taskDefinitionJson, TaskDefinitionLog.class);
 
-            if (CollectionUtils.isEmpty(taskDefinitionLogs)) {
+            // The list can be empty: a workflow may consist of referenced tasks only, they are merged from
+            // the task center by mergeReferencedTaskDefinitions before the relations are validated.
+            if (taskDefinitionLogs == null) {
                 log.error("Generate task definition list failed, the given taskDefinitionJson is invalided: {}",
                         taskDefinitionJson);
                 throw new ServiceException(Status.DATA_IS_NOT_VALID, taskDefinitionJson);
@@ -415,6 +418,74 @@ public class WorkflowDefinitionServiceImpl extends BaseServiceImpl implements Wo
         }
     }
 
+    /**
+     * Merge the task definitions that are referenced by the relations but not submitted by the client.
+     *
+     * <p>Since a task definition is an independent entity, a workflow node may directly reference a task
+     * created in the task center. The referenced definition is loaded from db with its current version, so
+     * saving the workflow neither copies the task nor bumps its version.
+     */
+    @Override
+    public List<TaskDefinitionLog> mergeReferencedTaskDefinitions(long projectCode,
+                                                                  List<TaskDefinitionLog> taskDefinitionLogs,
+                                                                  String taskRelationJson) {
+        List<TaskDefinitionLog> merged = new ArrayList<>(CollectionUtils.emptyIfNull(taskDefinitionLogs));
+        if (StringUtils.isEmpty(taskRelationJson)) {
+            return merged;
+        }
+        List<WorkflowTaskRelationLog> submittedRelations;
+        try {
+            submittedRelations = JSONUtils.toList(taskRelationJson, WorkflowTaskRelationLog.class);
+        } catch (Exception e) {
+            // the relation json itself is validated later, only the reference merge needs it here
+            log.warn("Failed to parse the task relation json while merging referenced tasks.", e);
+            return merged;
+        }
+        if (CollectionUtils.isEmpty(submittedRelations)) {
+            return merged;
+        }
+        Set<Long> knownCodes = merged.stream().map(TaskDefinition::getCode).collect(Collectors.toSet());
+        // code -> the task definition version pinned by the relation, the reference keeps using the same version
+        Map<Long, Integer> referencedVersions = new HashMap<>();
+        for (WorkflowTaskRelationLog relation : submittedRelations) {
+            if (relation.getPostTaskCode() > 0 && relation.getPostTaskVersion() > 0) {
+                referencedVersions.putIfAbsent(relation.getPostTaskCode(), relation.getPostTaskVersion());
+            }
+            if (relation.getPreTaskCode() > 0 && relation.getPreTaskVersion() > 0) {
+                referencedVersions.putIfAbsent(relation.getPreTaskCode(), relation.getPreTaskVersion());
+            }
+        }
+        referencedVersions.keySet().removeAll(knownCodes);
+        if (referencedVersions.isEmpty()) {
+            return merged;
+        }
+        for (Map.Entry<Long, Integer> entry : referencedVersions.entrySet()) {
+            Long code = entry.getKey();
+            TaskDefinition referencedTask = taskDefinitionDao.queryByCode(code);
+            if (referencedTask == null) {
+                log.error("The referenced task definition does not exist, taskDefinitionCode:{}.", code);
+                throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, String.valueOf(code));
+            }
+            if (referencedTask.getProjectCode() != projectCode) {
+                log.error(
+                        "The referenced task definition is not in the project, taskDefinitionCode:{}, projectCode:{}.",
+                        code, projectCode);
+                throw new ServiceException(Status.PROJECT_WORKFLOW_NOT_MATCH);
+            }
+            int pinnedVersion = entry.getValue();
+            TaskDefinitionLog referencedLog = pinnedVersion > 0
+                    ? taskDefinitionLogMapper.queryByDefinitionCodeAndVersion(code, pinnedVersion)
+                    : new TaskDefinitionLog(referencedTask);
+            if (referencedLog == null) {
+                log.error("The referenced task definition version does not exist, taskDefinitionCode:{}, version:{}.",
+                        code, pinnedVersion);
+                throw new ServiceException(Status.TASK_DEFINE_NOT_EXIST, String.valueOf(code));
+            }
+            merged.add(referencedLog);
+        }
+        return merged;
+    }
+
     private List<WorkflowTaskRelationLog> generateTaskRelationList(String taskRelationJson,
                                                                    List<TaskDefinitionLog> taskDefinitionLogs) {
         try {
@@ -430,6 +501,14 @@ public class WorkflowDefinitionServiceImpl extends BaseServiceImpl implements Wo
                             JSONUtils.toJsonString(workflowTaskRelationLog),
                             WorkflowTaskRelation.class))
                     .collect(Collectors.toList());
+            // A referenced task may carry the same name as a task created in the workflow
+            Set<String> taskNames = new HashSet<>();
+            for (TaskDefinitionLog taskDefinitionLog : taskDefinitionLogs) {
+                if (!taskNames.add(taskDefinitionLog.getName())) {
+                    log.error("Task name is duplicate in the workflow, taskName:{}.", taskDefinitionLog.getName());
+                    throw new ServiceException(Status.TASK_NAME_DUPLICATE_ERROR, taskDefinitionLog.getName());
+                }
+            }
             // Check that both the pre and post taskCodes in taskRelation exist in taskDefinition,
             // otherwise transformTask will be broken by missing task definitions
             Set<Long> taskDefinitionCodes =
@@ -718,6 +797,7 @@ public class WorkflowDefinitionServiceImpl extends BaseServiceImpl implements Wo
         globalParamsValidator.validate(globalParams);
 
         List<TaskDefinitionLog> taskDefinitionLogs = generateTaskDefinitionList(taskDefinitionJson);
+        taskDefinitionLogs = mergeReferencedTaskDefinitions(projectCode, taskDefinitionLogs, taskRelationJson);
         List<WorkflowTaskRelationLog> taskRelationList = generateTaskRelationList(taskRelationJson, taskDefinitionLogs);
 
         WorkflowDefinition workflowDefinition = workflowDefinitionDao.queryByCode(code).orElse(null);

@@ -24,12 +24,15 @@ import org.apache.dolphinscheduler.dao.entity.TaskDefinition;
 import org.apache.dolphinscheduler.dao.entity.TaskInstance;
 import org.apache.dolphinscheduler.dao.entity.WorkflowInstance;
 import org.apache.dolphinscheduler.plugin.task.api.TaskExecutionContext;
+import org.apache.dolphinscheduler.plugin.task.api.enums.TaskExecutionStatus;
 import org.apache.dolphinscheduler.server.master.engine.WorkflowEventBus;
 import org.apache.dolphinscheduler.server.master.engine.graph.IWorkflowExecutionGraph;
 import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.TaskKillLifecycleEvent;
 import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.TaskPauseLifecycleEvent;
 import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.TaskStartLifecycleEvent;
 import org.apache.dolphinscheduler.server.master.runner.TaskExecutionContextFactory;
+
+import java.util.function.Consumer;
 
 import javax.annotation.Nullable;
 
@@ -75,6 +78,31 @@ public class TaskOnlyExecution implements ITaskExecution {
 
     @Getter
     private TaskExecutionContext taskExecutionContext;
+
+    /**
+     * Set when all pre tasks of this task have finished, see {@link #isPreTasksPrepared()}.
+     */
+    private volatile boolean preTasksPrepared = false;
+
+    /**
+     * Invoked once when this standalone execution reaches a terminal state. Used by the pre task
+     * chain to be notified about the result of a pre task, so it can start the next one or let the
+     * owning task fail.
+     */
+    private volatile Consumer<TaskExecutionStatus> completionListener;
+
+    public void setCompletionListener(Consumer<TaskExecutionStatus> completionListener) {
+        this.completionListener = completionListener;
+    }
+
+    public void notifyCompletion(TaskExecutionStatus status) {
+        final Consumer<TaskExecutionStatus> listener = this.completionListener;
+        if (listener == null) {
+            return;
+        }
+        this.completionListener = null;
+        listener.accept(status);
+    }
 
     /**
      * The workflow-execution adapter registered in the master event loop. Kept so the terminal
@@ -188,6 +216,16 @@ public class TaskOnlyExecution implements ITaskExecution {
     @Nullable
     public WorkflowInstance getWorkflowInstance() {
         return null;
+    }
+
+    @Override
+    public boolean isPreTasksPrepared() {
+        return preTasksPrepared;
+    }
+
+    @Override
+    public void markPreTasksPrepared() {
+        this.preTasksPrepared = true;
     }
 
     @Override

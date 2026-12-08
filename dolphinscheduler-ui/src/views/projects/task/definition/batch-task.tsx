@@ -44,6 +44,8 @@ import TaskTimingModal from './components/task-timing-modal'
 import TaskModal from '@/views/projects/task/components/node/detail-modal'
 import type { INodeData } from './types'
 import DependenciesModal from '@/views/projects/components/dependencies/dependencies-modal'
+import TaskReferencesModal from './components/references-modal'
+import TaskPreTaskModal from './components/pre-task-modal'
 
 const BatchTaskDefinition = defineComponent({
   name: 'batch-task-definition',
@@ -90,6 +92,7 @@ const BatchTaskDefinition = defineComponent({
       variables.showVersionModalRef = false
       variables.showRunModalRef = false
       variables.showTimingModalRef = false
+      variables.showPreTaskModalRef = false
       requestData()
     }
     const onRunCancel = () => {
@@ -244,6 +247,18 @@ const BatchTaskDefinition = defineComponent({
           row={this.row}
           onConfirm={onRefresh}
           onCancel={this.onTimingCancel}
+        />
+        <TaskReferencesModal
+          v-model:show={this.showReferencesModalRef}
+          row={this.row}
+          projectCode={this.projectCode}
+          onRefresh={onRefresh}
+        />
+        <TaskPreTaskModal
+          v-model:show={this.showPreTaskModalRef}
+          row={this.row}
+          projectCode={this.projectCode}
+          onRefresh={onRefresh}
         />
         <TaskModal
           show={this.taskShow}

@@ -355,6 +355,10 @@ public abstract class AbstractTaskStateAction implements ITaskStateAction {
         if (adapter != null) {
             workflowEventBusCoordinator.unRegisterWorkflowEventBus(adapter);
         }
+        // A standalone execution is also used to run the pre tasks of another task; tell the
+        // pre task chain that this one is over so it can start the next pre task or let the
+        // owning task fail.
+        taskOnlyExecution.notifyCompletion(taskExecution.getTaskInstance().getState());
     }
 
     protected void throwExceptionIfStateIsNotMatch(final ITaskExecution taskExecution) {

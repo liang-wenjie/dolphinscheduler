@@ -564,6 +564,7 @@ CREATE TABLE t_ds_workflow_task_relation
     pre_task_version           int(11) NOT NULL,
     post_task_code             bigint(20) NOT NULL,
     post_task_version          int(11) NOT NULL,
+    reference_flag             tinyint(2) NOT NULL DEFAULT 0,
     condition_type             tinyint(2) DEFAULT NULL,
     condition_params           text,
     create_time                datetime NOT NULL,
@@ -586,6 +587,7 @@ CREATE TABLE t_ds_workflow_task_relation_log
     pre_task_version           int(11) NOT NULL,
     post_task_code             bigint(20) NOT NULL,
     post_task_version          int(11) NOT NULL,
+    reference_flag             tinyint(2) NOT NULL DEFAULT 0,
     condition_type             tinyint(2) DEFAULT NULL,
     condition_params           text,
     operator                   int(11) DEFAULT NULL,
@@ -1424,6 +1426,21 @@ CREATE TABLE `t_ds_jdbc_registry_data_change_event`
     `jdbc_registry_data` text        NOT NULL COMMENT 'jdbc registry data',
     `create_time`        timestamp   NOT NULL default current_timestamp COMMENT 'create time',
     PRIMARY KEY (`id`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8;
+
+DROP TABLE IF EXISTS `t_ds_task_pre_task`;
+CREATE TABLE `t_ds_task_pre_task`
+(
+    `id`            bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'primary key',
+    `project_code`  bigint(20) NOT NULL COMMENT 'project code',
+    `task_code`     bigint(20) NOT NULL COMMENT 'task definition code which owns this pre-task',
+    `pre_task_code` bigint(20) NOT NULL COMMENT 'pre task definition code',
+    `sort_order`    int(11)    NOT NULL DEFAULT '0' COMMENT 'execution order, the smaller runs first',
+    `create_time`   timestamp  NOT NULL default current_timestamp COMMENT 'create time',
+    `update_time`   timestamp  NOT NULL default current_timestamp COMMENT 'update time',
+    PRIMARY KEY (`id`),
+    UNIQUE (`task_code`, `pre_task_code`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8;
 

@@ -66,8 +66,7 @@ export function useGrpc({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useGrpc(model),
-      Fields.usePreTasks()
+      ...Fields.useGrpc(model)
     ] as IJsonItem[],
     model
   }

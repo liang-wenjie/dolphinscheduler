@@ -63,8 +63,7 @@ export function useSwitch({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useSwitch(model, projectCode),
-      Fields.usePreTasks()
+      ...Fields.useSwitch(model, projectCode)
     ] as IJsonItem[],
     model
   }

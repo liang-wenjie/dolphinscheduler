@@ -63,8 +63,7 @@ export function useOpenmldb({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useOpenmldb(model),
-      Fields.usePreTasks()
+      ...Fields.useOpenmldb(model)
     ] as IJsonItem[],
     model
   }

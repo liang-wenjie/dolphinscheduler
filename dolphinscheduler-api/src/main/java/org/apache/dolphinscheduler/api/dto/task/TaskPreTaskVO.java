@@ -15,33 +15,28 @@
  * limitations under the License.
  */
 
-import { ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useTaskNodeStore } from '@/store/project/task-node'
-import type { IJsonItem } from '../types'
+package org.apache.dolphinscheduler.api.dto.task;
 
-export function usePreTasks(): IJsonItem {
-  const { t } = useI18n()
-  const taskStore = useTaskNodeStore()
-  const options = ref(taskStore.getPreTaskOptions)
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-  watch(
-    () => taskStore.getPreTaskOptions,
-    (value) => {
-      options.value = value
-    }
-  )
+/**
+ * A pre-task configured on a task definition. The pre-task has to finish successfully before the
+ * task itself runs, both when the task is run standalone and when it is executed inside a workflow.
+ */
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class TaskPreTaskVO {
 
-  return {
-    type: 'select',
-    field: 'preTasks',
-    span: 24,
-    class: 'pre-tasks-model',
-    name: t('project.node.pre_tasks'),
-    props: {
-      multiple: true,
-      filterable: true
-    },
-    options
-  }
+    private long code;
+
+    private String name;
+
+    private int version;
+
+    private String taskType;
 }

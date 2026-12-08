@@ -65,8 +65,7 @@ export function useRemoteShell({
       ...Fields.useDatasource(model, {
         supportedDatasourceType: ['SSH']
       }),
-      ...Fields.useRemoteShell(model),
-      Fields.usePreTasks()
+      ...Fields.useRemoteShell(model)
     ] as IJsonItem[],
     model
   }

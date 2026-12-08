@@ -20,7 +20,7 @@
 <mapper namespace="org.apache.dolphinscheduler.dao.mapper.WorkflowTaskRelationMapper">
     <sql id="baseSql">
         id, name, workflow_definition_version, project_code, workflow_definition_code, pre_task_code, pre_task_version,
-        post_task_code, post_task_version, condition_type, condition_params, create_time, update_time
+        post_task_code, post_task_version, reference_flag, condition_type, condition_params, create_time, update_time
     </sql>
     <select id="queryByWorkflowDefinitionCode" resultType="org.apache.dolphinscheduler.dao.entity.WorkflowTaskRelation">
         select
@@ -60,12 +60,13 @@
     </delete>
     <insert id="batchInsert">
         insert into t_ds_workflow_task_relation (name, workflow_definition_version, project_code, workflow_definition_code,
-        pre_task_code, pre_task_version, post_task_code, post_task_version, condition_type, condition_params, create_time, update_time)
+        pre_task_code, pre_task_version, post_task_code, post_task_version, reference_flag, condition_type, condition_params,
+        create_time, update_time)
         values
         <foreach collection="taskRelationList" item="relation" separator=",">
             (#{relation.name},#{relation.workflowDefinitionVersion},#{relation.projectCode},#{relation.workflowDefinitionCode},
             #{relation.preTaskCode},#{relation.preTaskVersion},#{relation.postTaskCode},#{relation.postTaskVersion},
-            #{relation.conditionType},#{relation.conditionParams},#{relation.createTime},#{relation.updateTime})
+            #{relation.referenceFlag},#{relation.conditionType},#{relation.conditionParams},#{relation.createTime},#{relation.updateTime})
         </foreach>
     </insert>
     <select id="queryDownstreamByWorkflowDefinitionCode" resultType="org.apache.dolphinscheduler.dao.entity.WorkflowTaskRelation">

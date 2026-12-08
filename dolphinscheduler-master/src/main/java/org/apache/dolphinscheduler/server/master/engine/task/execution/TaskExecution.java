@@ -65,6 +65,11 @@ public class TaskExecution implements ITaskExecution {
     @Getter
     private TaskExecutionContext taskExecutionContext;
 
+    /**
+     * Set when all pre tasks of this task have finished, see {@link #isPreTasksPrepared()}.
+     */
+    private volatile boolean preTasksPrepared = false;
+
     public TaskExecution(TaskExecutionBuilder taskExecutionBuilder) {
         this.applicationContext = taskExecutionBuilder.getApplicationContext();
         this.workflowExecutionGraph = checkNotNull(taskExecutionBuilder.getWorkflowExecutionGraph());
@@ -180,6 +185,16 @@ public class TaskExecution implements ITaskExecution {
             log.warn("Take over task: {} failed", taskInstance.getName(), ex);
             return false;
         }
+    }
+
+    @Override
+    public boolean isPreTasksPrepared() {
+        return preTasksPrepared;
+    }
+
+    @Override
+    public void markPreTasksPrepared() {
+        this.preTasksPrepared = true;
     }
 
     @Override

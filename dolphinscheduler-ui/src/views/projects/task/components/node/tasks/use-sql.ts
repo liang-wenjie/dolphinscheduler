@@ -70,8 +70,7 @@ export function useSql({
       ...Fields.useTimeoutAlarm(model),
       ...Fields.useDatasource(model),
       ...Fields.useSqlType(model),
-      ...Fields.useSql(model),
-      Fields.usePreTasks()
+      ...Fields.useSql(model)
     ] as IJsonItem[],
     model
   }

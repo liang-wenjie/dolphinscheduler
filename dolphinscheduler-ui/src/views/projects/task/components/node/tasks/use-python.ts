@@ -64,8 +64,7 @@ export function usePython({
       ...Fields.useResourceLimit(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useShell(model),
-      Fields.usePreTasks()
+      ...Fields.useShell(model)
     ] as IJsonItem[],
     model
   }

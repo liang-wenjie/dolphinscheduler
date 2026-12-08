@@ -64,8 +64,7 @@ export function useChunjun({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useChunjun(model),
-      Fields.usePreTasks()
+      ...Fields.useChunjun(model)
     ] as IJsonItem[],
     model
   }

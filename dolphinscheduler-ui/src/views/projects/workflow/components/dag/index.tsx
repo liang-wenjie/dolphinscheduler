@@ -57,6 +57,7 @@ import { useAsyncState } from '@vueuse/core'
 import utils from '@/utils'
 import { executeTask } from '@/service/modules/executors'
 import DependenciesModal from '@/views/projects/components/dependencies/dependencies-modal'
+import { queryTaskDefinitionByCode } from '@/service/modules/task-definition'
 
 const props = {
   // If this prop is passed, it means from definition detail
@@ -112,9 +113,15 @@ export default defineComponent({
     const {
       taskConfirm,
       taskModalVisible,
+      taskModalReadonly,
+      taskIsNew,
       currTask,
       taskCancel,
       appendTask,
+      appendReferenceTask,
+      discardPendingTask,
+      isReferenceTask,
+      referenceTaskCodes,
       editTask,
       copyTask,
       workflowDefinition,
@@ -218,6 +225,23 @@ export default defineComponent({
       versionModalShow.value = false
     }
 
+    // Pick a task created in the task center instead of creating a new node here
+    const handleReferenceSelect = (code: number) => {
+      queryTaskDefinitionByCode(code, props.projectCode).then((res: any) => {
+        if (
+          workflowDefinition.value.taskDefinitionList.some(
+            (task: any) => task.code === res.code
+          )
+        ) {
+          window.$message.warning(t('project.dag.reference_task_exists'))
+          return
+        }
+        discardPendingTask()
+        appendReferenceTask(res)
+        taskModalVisible.value = false
+      })
+    }
+
     // Save modal
     const saveModalShow = ref(false)
     const saveModelToggle = (bool: boolean) => {
@@ -237,14 +261,19 @@ export default defineComponent({
         saveModelToggle(false)
         return
       }
+      const taskDefinitions = workflowDefinition.value.taskDefinitionList as any
       const connects = getConnects(
         nodes,
         edges,
-        workflowDefinition.value.taskDefinitionList as any
+        taskDefinitions,
+        referenceTaskCodes.value
       )
       const locations = getLocations(nodes)
       context.emit('save', {
-        taskDefinitions: workflowDefinition.value.taskDefinitionList,
+        // Referenced tasks keep their own definition, they are resolved by the server
+        taskDefinitions: taskDefinitions.filter(
+          (task: any) => !isReferenceTask(task.code)
+        ),
         saveForm,
         connects,
         locations
@@ -403,7 +432,8 @@ export default defineComponent({
           instance={props.instance}
         />
         <TaskModal
-          readonly={props.readonly}
+          readonly={taskModalReadonly.value}
+          allowReference={taskIsNew.value && !props.readonly}
           show={taskModalVisible.value}
           projectCode={props.projectCode}
           workflowInstance={props.instance}
@@ -413,6 +443,7 @@ export default defineComponent({
           definition={workflowDefinition}
           onSubmit={taskConfirm}
           onCancel={taskCancel}
+          onReference={handleReferenceSelect}
         />
         <ContextMenuItem
           startDisplay={!props.preview && startDisplay.value}

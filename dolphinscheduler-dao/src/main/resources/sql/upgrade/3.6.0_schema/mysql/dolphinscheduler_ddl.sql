@@ -39,3 +39,29 @@ ALTER TABLE `t_ds_schedules` DROP INDEX `uniq_workflow_definition_code`;
 UPDATE `t_ds_schedules` SET `task_definition_code` = 0 WHERE `task_definition_code` IS NULL;
 
 CREATE UNIQUE INDEX `uniq_schedules_target_code` ON `t_ds_schedules` (`workflow_definition_code`, `task_definition_code`);
+
+-- ----------------------------------------------------------------------------
+-- Reference a task definition from the task center as a workflow node.
+-- ----------------------------------------------------------------------------
+ALTER TABLE `t_ds_workflow_task_relation`
+    ADD COLUMN `reference_flag` tinyint(2) NOT NULL DEFAULT '0' COMMENT 'whether the node references a task definition from the task center: 0 own task, 1 referenced task' AFTER `post_task_version`;
+
+ALTER TABLE `t_ds_workflow_task_relation_log`
+    ADD COLUMN `reference_flag` tinyint(2) NOT NULL DEFAULT '0' COMMENT 'whether the node references a task definition from the task center: 0 own task, 1 referenced task' AFTER `post_task_version`;
+
+-- ----------------------------------------------------------------------------
+-- Pre-tasks configured on a task definition itself (not a workflow relation).
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `t_ds_task_pre_task`
+(
+    `id`            bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'primary key',
+    `project_code`  bigint(20) NOT NULL COMMENT 'project code',
+    `task_code`     bigint(20) NOT NULL COMMENT 'task definition code which owns this pre-task',
+    `pre_task_code` bigint(20) NOT NULL COMMENT 'pre task definition code',
+    `sort_order`    int(11)    NOT NULL DEFAULT '0' COMMENT 'execution order, the smaller runs first',
+    `create_time`   timestamp  NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'create time',
+    `update_time`   timestamp  NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'update time',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_task_pre_task` (`task_code`, `pre_task_code`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8;

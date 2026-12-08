@@ -68,8 +68,7 @@ export function useDataX({
       ...Fields.useResourceLimit(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useDataX(model),
-      Fields.usePreTasks()
+      ...Fields.useDataX(model)
     ] as IJsonItem[],
     model
   }

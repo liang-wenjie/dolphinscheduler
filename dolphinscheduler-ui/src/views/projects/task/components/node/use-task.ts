@@ -64,7 +64,11 @@ export function useTask({
   }
 
   const { model, json } = nodes[data.taskType || 'SHELL'](params)
+
   jsonRef.value = json
+  // `preTasks` (upstream nodes of a DAG node) is no longer editable in the form: edges are
+  // drawn on the canvas only. The value still has to be kept on the model, because
+  // `formatData` turns it into `upstreamCodes` when the workflow is saved.
   model.preTasks = taskStore.getPreTasks
   model.name = taskStore.getName
   model.taskExecuteType =

@@ -61,8 +61,7 @@ export function useMr({
       ...Fields.useFailed(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useMr(model),
-      Fields.usePreTasks()
+      ...Fields.useMr(model)
     ] as IJsonItem[],
     model
   }

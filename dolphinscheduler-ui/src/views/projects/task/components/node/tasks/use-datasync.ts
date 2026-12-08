@@ -74,8 +74,7 @@ export function useDatasync({
       ...Fields.useResourceLimit(),
       Fields.useDelayTime(model),
       ...Fields.useTimeoutAlarm(model),
-      ...Fields.useDatasync(model),
-      Fields.usePreTasks()
+      ...Fields.useDatasync(model)
     ] as IJsonItem[],
     model
   }

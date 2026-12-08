@@ -34,10 +34,12 @@ import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.Tas
 import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.TaskRunningLifecycleEvent;
 import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.TaskStartLifecycleEvent;
 import org.apache.dolphinscheduler.server.master.engine.task.lifecycle.event.TaskSuccessLifecycleEvent;
+import org.apache.dolphinscheduler.server.master.engine.task.pretask.TaskPreTaskChainRunner;
 import org.apache.dolphinscheduler.server.master.engine.workflow.execution.IWorkflowExecution;
 import org.apache.dolphinscheduler.server.master.exception.TaskExecutionContextCreateException;
 import org.apache.dolphinscheduler.server.master.utils.ExceptionUtils;
 
+import java.util.Date;
 import java.util.concurrent.TimeUnit;
 
 import lombok.extern.slf4j.Slf4j;
@@ -54,6 +56,9 @@ public class TaskSubmittedStateAction extends AbstractTaskStateAction {
 
     @Autowired
     private WorkerGroupDispatcherCoordinator workerGroupDispatcherCoordinator;
+
+    @Autowired
+    private TaskPreTaskChainRunner taskPreTaskChainRunner;
 
     @Override
     public void onStartEvent(final IWorkflowExecution workflowExecution,
@@ -99,6 +104,29 @@ public class TaskSubmittedStateAction extends AbstractTaskStateAction {
                                 final TaskDispatchLifecycleEvent taskDispatchEvent) {
         throwExceptionIfStateIsNotMatch(taskExecution);
         final TaskInstance taskInstance = taskExecution.getTaskInstance();
+
+        // Pre tasks are part of the task itself: hold the dispatch until they all succeeded, then
+        // the chain publishes a new DISPATCH event and we come back here with the flag set.
+        if (!taskExecution.isPreTasksPrepared()) {
+            try {
+                if (taskPreTaskChainRunner.tryStart(taskExecution)) {
+                    log.info("Task[name={}] is waiting for its pre tasks before dispatch", taskInstance.getName());
+                    return;
+                }
+            } catch (Exception ex) {
+                log.error("Failed to run the pre tasks of task[name={}]", taskInstance.getName(), ex);
+                taskExecution.markPreTasksPrepared();
+                if (taskInstance.getState() == TaskExecutionStatus.SUBMITTED_SUCCESS) {
+                    taskExecution.getWorkflowEventBus().publish(
+                            TaskFailedLifecycleEvent.builder()
+                                    .taskExecution(taskExecution)
+                                    .endTime(new Date())
+                                    .build());
+                }
+                return;
+            }
+        }
+
         long remainTimeMills = DateUtils.getRemainTime(
                 taskInstance.getFirstSubmitTime(),
                 taskInstance.getDelayTime() * 60L) * 1_000;

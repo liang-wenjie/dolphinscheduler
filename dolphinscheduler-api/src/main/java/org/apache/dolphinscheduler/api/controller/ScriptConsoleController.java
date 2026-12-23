@@ -28,6 +28,7 @@ import org.apache.dolphinscheduler.dao.entity.User;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,6 +46,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 @Tag(name = "SCRIPT_CONSOLE_TAG")
 @RestController
+@ConditionalOnProperty(name = "script-console.enabled", havingValue = "true")
 @RequestMapping("projects/{projectCode}/script-console")
 @Slf4j
 public class ScriptConsoleController extends BaseController {

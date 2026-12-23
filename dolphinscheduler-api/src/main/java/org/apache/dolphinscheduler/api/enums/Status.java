@@ -591,6 +591,13 @@ public enum Status {
     TASK_DEFINITION_REFERENCED_BY_PRE_TASK(1403008,
             "The task definition is used as a pre-task by other tasks {0}, remove it from their pre-tasks first.",
             "任务定义已被任务{0}用作前置任务，请先解除这些任务的前置任务配置"),
+
+    SCRIPT_CONSOLE_EXECUTE_ERROR(1404001, "script console execute error: {0}", "脚本控制台执行错误：{0}"),
+    SCRIPT_LANGUAGE_NOT_SUPPORTED(1404002, "script language [{0}] is not supported", "不支持的脚本语言[{0}]"),
+    SCRIPT_EXECUTE_TIMEOUT(1404003, "script execution timed out after {0} ms", "脚本执行超时（{0}毫秒）"),
+    SCRIPT_DATASOURCE_NOT_EXIST(1404004, "datasource [{0}] does not exist", "数据源[{0}]不存在"),
+    SCRIPT_DATASOURCE_REQUIRED(1404005, "please select a datasource for the SQL script", "执行 SQL 脚本请先选择数据源"),
+    SCRIPT_CONTENT_EMPTY(1404006, "script content is empty", "脚本内容为空"),
             ;
 
     @Getter

@@ -225,6 +225,17 @@ export default {
       }
     },
     {
+      path: '/projects/:projectCode/script-develop',
+      name: 'script-develop',
+      component: components['projects-script-develop'],
+      meta: {
+        title: '脚本开发',
+        activeMenu: 'projects',
+        showSide: true,
+        auth: []
+      }
+    },
+    {
       path: '/projects/:projectCode/workflow-definition/tree/:definitionCode',
       name: 'workflow-definition-tree',
       component: components['projects-workflow-definition-tree'],

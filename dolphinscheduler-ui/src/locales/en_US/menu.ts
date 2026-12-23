@@ -34,6 +34,7 @@ export default {
   task_instance: 'Task Instance',
   task_definition: 'Task Definition',
   task_timing: 'Task Timing',
+  script_develop: 'Script Develop',
   file_manage: 'File Manage',
   resource_manage: 'Resource Manage',
   function_manage: 'Function Manage',

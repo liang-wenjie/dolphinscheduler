@@ -167,6 +167,11 @@ export function useDataList() {
                 label: t('menu.task_instance'),
                 key: `/projects/${projectCode}/task/instances`,
                 payload: { projectName: projectName }
+              },
+              {
+                label: t('menu.script_develop'),
+                key: `/projects/${projectCode}/script-develop`,
+                payload: { projectName: projectName }
               }
             ]
           }

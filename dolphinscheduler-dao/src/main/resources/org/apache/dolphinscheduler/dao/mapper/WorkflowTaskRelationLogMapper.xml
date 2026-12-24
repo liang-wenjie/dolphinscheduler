@@ -37,7 +37,7 @@
         <foreach collection="taskRelationList" item="relation" separator=",">
             (#{relation.name},#{relation.workflowDefinitionVersion},#{relation.projectCode},#{relation.workflowDefinitionCode},
             #{relation.preTaskCode},#{relation.preTaskVersion},#{relation.postTaskCode},#{relation.postTaskVersion},
-            #{relation.referenceFlag},#{relation.conditionType},#{relation.conditionParams},#{relation.operator},#{relation.operateTime},
+            CASE WHEN #{relation.referenceFlag} THEN 1 ELSE 0 END,#{relation.conditionType},#{relation.conditionParams},#{relation.operator},#{relation.operateTime},
             #{relation.createTime},#{relation.updateTime})
         </foreach>
     </insert>

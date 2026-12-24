@@ -66,7 +66,7 @@
         <foreach collection="taskRelationList" item="relation" separator=",">
             (#{relation.name},#{relation.workflowDefinitionVersion},#{relation.projectCode},#{relation.workflowDefinitionCode},
             #{relation.preTaskCode},#{relation.preTaskVersion},#{relation.postTaskCode},#{relation.postTaskVersion},
-            #{relation.referenceFlag},#{relation.conditionType},#{relation.conditionParams},#{relation.createTime},#{relation.updateTime})
+            CASE WHEN #{relation.referenceFlag} THEN 1 ELSE 0 END,#{relation.conditionType},#{relation.conditionParams},#{relation.createTime},#{relation.updateTime})
         </foreach>
     </insert>
     <select id="queryDownstreamByWorkflowDefinitionCode" resultType="org.apache.dolphinscheduler.dao.entity.WorkflowTaskRelation">

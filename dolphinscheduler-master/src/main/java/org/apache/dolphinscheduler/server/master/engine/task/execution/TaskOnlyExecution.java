@@ -23,6 +23,7 @@ import org.apache.dolphinscheduler.dao.entity.Project;
 import org.apache.dolphinscheduler.dao.entity.TaskDefinition;
 import org.apache.dolphinscheduler.dao.entity.TaskInstance;
 import org.apache.dolphinscheduler.dao.entity.WorkflowInstance;
+import org.apache.dolphinscheduler.common.enums.Priority;
 import org.apache.dolphinscheduler.plugin.task.api.TaskExecutionContext;
 import org.apache.dolphinscheduler.plugin.task.api.enums.TaskExecutionStatus;
 import org.apache.dolphinscheduler.server.master.engine.WorkflowEventBus;
@@ -238,8 +239,8 @@ public class TaskOnlyExecution implements ITaskExecution {
             return priorityCompareResult;
         }
 
-        int taskInstancePriorityCompareResult = taskInstance.getTaskInstancePriority().getCode()
-                - other.getTaskInstance().getTaskInstancePriority().getCode();
+        int taskInstancePriorityCompareResult = taskInstancePriorityCode(taskInstance)
+                - taskInstancePriorityCode(other.getTaskInstance());
         if (taskInstancePriorityCompareResult != 0) {
             return taskInstancePriorityCompareResult;
         }
@@ -250,6 +251,12 @@ public class TaskOnlyExecution implements ITaskExecution {
             return -taskGroupPriorityCompareResult;
         }
         return taskInstance.getFirstSubmitTime().compareTo(other.getTaskInstance().getFirstSubmitTime());
+    }
+
+    private static int taskInstancePriorityCode(TaskInstance instance) {
+        return instance.getTaskInstancePriority() == null
+                ? Priority.MEDIUM.getCode()
+                : instance.getTaskInstancePriority().getCode();
     }
 
     @Override
